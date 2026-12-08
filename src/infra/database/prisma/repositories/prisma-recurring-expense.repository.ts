@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common"
+import { Injectable, NotFoundException } from "@nestjs/common"
 import type { RecurringExpense as PrismaRecurringExpense } from "@prisma/client"
 import type { CreateRecurringExpenseDTO } from "@/domains/recurring-expense/dtos/create-recurring-expense.dto"
 import type { UpdateRecurringExpenseDTO } from "@/domains/recurring-expense/dtos/update-recurring-expense.dto"
@@ -62,11 +62,36 @@ export class PrismaRecurringExpenseRepository extends RecurringExpenseRepository
 		id: string,
 		data: UpdateRecurringExpenseDTO
 	): Promise<RecurringExpense> {
+		if (data.cancelledAt === null) return this.reactivate(id, data)
 		const record = await this.db.recurringExpense.update({
 			where: { id, deletedAt: null },
 			data
 		})
 		return this.mapToRecurringExpense(record)
+	}
+
+	// A cancelled template is not an active reference, so its lookups may have
+	// been soft-deleted meanwhile. Lock them (FOR SHARE) in the same
+	// transaction as the update so reactivation cannot revive a template that
+	// points at a deleted lookup.
+	private async reactivate(
+		id: string,
+		data: UpdateRecurringExpenseDTO
+	): Promise<RecurringExpense> {
+		return this.db.$transaction(async (tx) => {
+			const existing = await tx.recurringExpense.findFirst({
+				where: { id, deletedAt: null }
+			})
+			if (!existing) {
+				throw new NotFoundException(`Recurring expense with id ${id} not found`)
+			}
+			await lockLookupsForShare(tx, existing)
+			const record = await tx.recurringExpense.update({
+				where: { id, deletedAt: null },
+				data
+			})
+			return this.mapToRecurringExpense(record)
+		})
 	}
 
 	async delete(id: string): Promise<void> {

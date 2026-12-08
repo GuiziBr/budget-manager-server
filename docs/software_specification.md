@@ -152,7 +152,7 @@ All models include a `deleted_at` timestamp. No records are physically deleted. 
 
 - Must reference a **non-deleted** `Category` and `PaymentType` at creation time
 - `cancelledAt` must be ≥ the first day of the current calendar month; past-month dates return **400**
-- Setting `cancelledAt` stops generation of new expense rows for future periods; already-generated rows are untouched; `cancelledAt` can be cleared (`null`) to reactivate the template; the past-month check applies only to non-null dates, and soft-deleted templates cannot be reactivated
+- Setting `cancelledAt` stops generation of new expense rows for future periods; already-generated rows are untouched; `cancelledAt` can be cleared (`null`) to reactivate the template; the past-month check applies only to non-null dates, and templates that are soft-deleted, or that reference a soft-deleted category, payment type, bank or store, cannot be reactivated (404)
 - **Soft-deleting** a `RecurringExpense` also sets `cancelledAt = now()` atomically, ensuring no future rows are generated; already-generated rows are untouched
 - `description`, `amount`, and `cancelledAt` can be updated freely after creation; FK references (`categoryId`, `paymentTypeId`, `bankId`, `storeId`) are immutable
 
