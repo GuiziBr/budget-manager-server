@@ -63,6 +63,17 @@ describe("RecurringExpenseController", () => {
 		})
 	})
 
+	describe("update (reactivation)", () => {
+		it("should pass cancelledAt null through and return it", async () => {
+			const dto = { cancelledAt: null }
+			const updated = { ...mockRecurringExpense, cancelledAt: null }
+			vi.mocked(mockService.update).mockResolvedValue(updated)
+			const result = await controller.update("uuid-1", dto)
+			expect(result.cancelledAt).toBeNull()
+			expect(mockService.update).toHaveBeenCalledWith("uuid-1", dto)
+		})
+	})
+
 	describe("delete", () => {
 		it("should delegate to service.delete with the given id", async () => {
 			vi.mocked(mockService.delete).mockResolvedValue(undefined)

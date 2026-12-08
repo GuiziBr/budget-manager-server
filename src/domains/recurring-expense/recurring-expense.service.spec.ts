@@ -246,6 +246,29 @@ describe("RecurringExpenseService", () => {
 			expect(result).toEqual(updated)
 		})
 
+		it("should accept cancelledAt null (reactivation) without the month check", async () => {
+			const cancelled = {
+				...mockRecurringExpense,
+				cancelledAt: new Date("2020-01-01")
+			}
+			const updated = { ...mockRecurringExpense, cancelledAt: null }
+			vi.mocked(mockRepository.findById).mockResolvedValue(cancelled)
+			vi.mocked(mockRepository.update).mockResolvedValue(updated)
+			const result = await service.update("uuid-1", { cancelledAt: null })
+			expect(result.cancelledAt).toBeNull()
+			expect(mockRepository.update).toHaveBeenCalledWith("uuid-1", {
+				cancelledAt: null
+			})
+		})
+
+		it("should throw NotFoundException when reactivating a soft-deleted recurring expense", async () => {
+			vi.mocked(mockRepository.findById).mockResolvedValue(null)
+			await expect(
+				service.update("uuid-1", { cancelledAt: null })
+			).rejects.toThrow(NotFoundException)
+			expect(mockRepository.update).not.toHaveBeenCalled()
+		})
+
 		it("should throw BadRequestException when cancelledAt is in the past", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(mockRecurringExpense)
 			await expect(
