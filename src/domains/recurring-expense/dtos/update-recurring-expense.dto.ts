@@ -5,7 +5,7 @@ export const updateRecurringExpenseSchema = z
 	.object({
 		description: z.string().min(1).optional(),
 		amount: monetaryAmountSchema.optional(),
-		cancelledAt: z.coerce.date().optional(),
+		cancelledAt: z.coerce.date().nullable().optional(),
 		monthsAlreadyPaid: z.number().int().min(0).optional()
 	})
 	.refine((obj) => Object.keys(obj).length > 0, {
