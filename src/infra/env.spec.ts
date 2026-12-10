@@ -45,4 +45,22 @@ describe("envSchema", () => {
 		})
 		expect(result.success).toBe(false)
 	})
+
+	it("should normalise a trailing slash on FRONTEND_ORIGIN", () => {
+		const result = envSchema.safeParse({
+			...validEnv,
+			FRONTEND_ORIGIN: "https://app.example.com/"
+		})
+		expect(result.success && result.data.FRONTEND_ORIGIN).toBe(
+			"https://app.example.com"
+		)
+	})
+
+	it("should reject a FRONTEND_ORIGIN with a path", () => {
+		const result = envSchema.safeParse({
+			...validEnv,
+			FRONTEND_ORIGIN: "https://app.example.com/app"
+		})
+		expect(result.success).toBe(false)
+	})
 })
