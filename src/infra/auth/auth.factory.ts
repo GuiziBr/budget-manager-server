@@ -2,6 +2,7 @@ import { type BetterAuthPlugin, betterAuth } from "better-auth"
 import { prismaAdapter } from "better-auth/adapters/prisma"
 import { admin } from "better-auth/plugins"
 import { createAccessControl } from "better-auth/plugins/access"
+import { CLIENT_IP_HEADER } from "@/infra/auth/client-ip.middleware"
 import type { DatabaseService } from "@/infra/database/database.service"
 import type { Env } from "@/infra/env"
 
@@ -41,7 +42,11 @@ export function createAuth(
 		baseURL: config.BETTER_AUTH_URL,
 		trustedOrigins: [config.FRONTEND_ORIGIN],
 		database: prismaAdapter(db, { provider: "postgresql" }),
-		advanced: { database: { generateId: "uuid" } },
+		advanced: {
+			database: { generateId: "uuid" },
+			// Only the server-set header; never the caller-controlled x-forwarded-for.
+			ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] }
+		},
 		emailAndPassword: { enabled: true, disableSignUp: true },
 		user: {
 			additionalFields: {
