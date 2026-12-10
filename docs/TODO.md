@@ -16,7 +16,7 @@ The standard error body for 400 (Zod issues and business rules), 404, 409, 422 a
 
 ### External API Contract (done)
 
-The external expense server used for budget envelope actual-spend data is documented in [APIs/expense-server-balance.md](APIs/expense-server-balance.md): endpoint, `x-api-key` auth, request, response shape and errors. How this server calls it (env vars `EXPENSE_API_URL`, `EXPENSE_API_KEY`, `EXPENSE_API_USER_ID`, 3 s timeout, caching) and what happens when it is unavailable (`spentAmount: null`, never an error) are in [APIs/budget-envelope.md](APIs/budget-envelope.md#envelope-spend) and OQ-007 in [open-questions.md](open-questions.md).
+The external expense server used for budget envelope actual-spend data is documented in [APIs/expense-server-balance.md](APIs/expense-server-balance.md): endpoint, `x-api-key` auth, request, response shape and errors. How this server calls it (env vars `EXPENSE_API_URL`, `EXPENSE_API_KEY`, `EXPENSE_API_USER_ID`, 3 s timeout, caching) and what happens when it is unavailable (a failed lookup gives `spentAmount: null`, never an error; a fresh cache hit is still served) are in [APIs/budget-envelope.md](APIs/budget-envelope.md#envelope-spend) and OQ-007 in [open-questions.md](open-questions.md).
 
 ---
 
