@@ -153,3 +153,11 @@ Undecided business rules, functional constraints, and implementation choices tha
 **Context:** `FRONTEND_ORIGIN`, `BETTER_AUTH_URL` and the Better Auth trusted origins depend on the real frontend and API domains. Passkeys (future scope) are also bound to the production domain.
 
 **State:** Open. Not needed to implement or test locally (`http://localhost:3001` for the frontend); needed before the first deployment. Default if not decided: no preview-deployment sign-in, no wildcard origins.
+
+**Related: client IP behind the proxy.** The sign-in rate limit is keyed on the client IP. The server uses the TCP peer address (`src/infra/auth/client-ip.middleware.ts`), never `x-forwarded-for`, because a caller can forge that header. Behind the Next.js proxy the peer is the proxy, so all users share one bucket of 5 sign-in attempts per minute. That is safe but coarse. Options, to be chosen with the hosting decision:
+
+1. **Trusted proxy (preferred if the hosting allows it).** Put the API behind infrastructure with a known address, such as a load balancer or ingress, and trust only it. The server reads `x-forwarded-for` from the right and skips trusted proxies until it reaches the first untrusted address, which is the client (Better Auth: `advanced.ipAddress.trustedProxies`). Vercel's outbound addresses are not a fixed range without a static-IP option, so Vercel itself cannot be listed. It is also unverified what the Next.js rewrite forwards in `x-forwarded-for`.
+2. **Next.js passes the client IP explicitly.** Next.js sends the visitor's IP in a custom header together with a shared secret that the API checks. This works without fixed addresses but adds a secret to manage and rotate.
+3. **Keep the shared bucket.** Acceptable for a handful of users. Five users signing in within the same minute could lock each other out.
+
+Default if not decided: option 3.
