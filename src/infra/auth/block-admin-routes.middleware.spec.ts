@@ -29,7 +29,12 @@ describe("blockBetterAuthAdminRoutes", () => {
 		"/api/auth/admin/impersonate-user?x=1",
 		"/api/auth/ADMIN/set-role",
 		"/api/auth//admin/set-role",
-		"/api/auth/%61dmin/set-role"
+		"/api/auth/%61dmin/set-role",
+		"/api/auth/x/../admin/create-user",
+		"/api/auth/x/%2e%2e/admin/create-user",
+		"/api/auth/x/%2E%2E%2Fadmin/create-user",
+		"/api/auth/./admin/list-users",
+		"/api/auth/x\\..\\admin/list-users"
 	])("should answer 404 for %s", (url) => {
 		run(url)
 		expect(res.statusCode).toBe(404)

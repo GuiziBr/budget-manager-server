@@ -2,6 +2,29 @@ import type { IncomingMessage, ServerResponse } from "node:http"
 
 const ADMIN_ROUTES = /^\/api\/auth\/admin(\/|$)/
 
+// Resolve dot segments the way the downstream request adapter does
+// (WHATWG URL), decode, then resolve again so encoded dots or slashes
+// (%2e%2e, %2f) cannot hide an admin path.
+function normalizePath(rawUrl: string): string {
+	let path = pathOf(rawUrl)
+	try {
+		path = decodeURIComponent(path)
+	} catch {
+		// Malformed escape: keep the raw path; Better Auth rejects it.
+	}
+	return pathOf(path.replace(/\\/g, "/"))
+		.toLowerCase()
+		.replace(/\/{2,}/g, "/")
+}
+
+function pathOf(value: string): string {
+	try {
+		return new URL(value, "http://localhost").pathname
+	} catch {
+		return value.split("?")[0]
+	}
+}
+
 // Defense in depth: Better Auth's own /api/auth/admin/* routes are never
 // reachable over HTTP. Users are managed only through /admin/users.
 export function blockBetterAuthAdminRoutes(
@@ -9,15 +32,7 @@ export function blockBetterAuthAdminRoutes(
 	res: ServerResponse,
 	next: (error?: unknown) => void
 ) {
-	const path = (req.url ?? "").split("?")[0]
-	let normalized = path
-	try {
-		normalized = decodeURIComponent(path)
-	} catch {
-		// Malformed escape: treat as the raw path; it will not match the pattern
-		// and Better Auth rejects it.
-	}
-	normalized = normalized.toLowerCase().replace(/\/{2,}/g, "/")
+	const normalized = normalizePath(req.url ?? "")
 
 	if (ADMIN_ROUTES.test(normalized)) {
 		res.statusCode = 404
