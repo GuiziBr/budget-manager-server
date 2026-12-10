@@ -1,3 +1,7 @@
+# Expense Server API (external)
+
+This is the contract of the **external expense server** that this API calls to compute budget envelope spend; it is not an endpoint of this API. Base URL, API key and user id come from `EXPENSE_API_URL`, `EXPENSE_API_KEY` and `EXPENSE_API_USER_ID`. See [budget-envelope.md](budget-envelope.md#envelope-spend) for how it is used, cached, and how failures are handled (when a lookup fails the envelope endpoints return `spentAmount: null` instead of failing; a still-fresh cached value is served without calling this API).
+
 ## GET /balance/envelopes/:year/:month
 
 Retrieves a user's expense totals for a given month, for every **envelope** category. A category is an envelope when its `is_envelope` flag is `true` (set via `POST`/`PATCH /categories`). `month` is 1-indexed (January = `1`).

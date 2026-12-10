@@ -22,7 +22,7 @@ Spend is not stored. It is fetched at query time from the external expense serve
 
 - `spentAmount` is converted from cents to currency units. A category missing from the response gives `0`. Future periods are computed like any other.
 - The external API is called **once per distinct period** in a response. A request filtered by `budgetPeriodId` makes one call whatever the number of envelopes.
-- **Caching** (in memory, per period): past periods are cached for good, since their figure is final. Current and future periods are cached for 60 seconds. `spendUpdatedAt` tells how fresh the figure is. Failures are never cached.
+- **Caching** (in memory, per period): past periods are cached for good, since their figure is considered final (a snapshot fetched while the period was still open is not refreshed after it closes, so late expenses are missed until the process restarts). Current and future periods are cached for 60 seconds. `spendUpdatedAt` tells how fresh the figure is. Failures are never cached.
 - **Failure:** if the call fails or times out (3 seconds), the response is still `200` with `spentAmount: null` and `spendUpdatedAt: null` for the envelopes of that period, and `allocatedAmount` unchanged. The error is logged server-side.
 - `PATCH` and `DELETE` do not call the external API. `PATCH` returns the envelope without the two spend fields.
 - The two fields are never accepted in a request body: bodies with unknown fields return `400`.

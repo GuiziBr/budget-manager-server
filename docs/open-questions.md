@@ -56,17 +56,19 @@ Undecided business rules, functional constraints, and implementation choices tha
 
 ---
 
-## OQ-007 — What is the behaviour when the external spend API is unavailable?
+## OQ-007 — What is the behaviour when the external spend API is unavailable? ✅ Resolved
 
-**Context:** `BudgetEnvelope` actual-spend and auto-allocation both depend on an external REST API. The spec does not define a fallback strategy if that API is unreachable or returns an error.
+**Context:** `BudgetEnvelope` actual-spend depends on an external REST API. The spec did not define a fallback strategy if that API is unreachable or returns an error.
 
-**Options:**
-- Fail fast — propagate the error; the endpoint returns 502/503
-- Return null/zero — return `actualSpend: null` and let the client handle the missing value
-- Use cached value — cache the last successful API response and return it on failure (requires a caching layer)
-- Skip auto-allocation — open the period without pre-filling envelopes; user fills them manually
+**Decision:** Degrade gracefully — return `spentAmount: null` and `spendUpdatedAt: null` and let the client handle the missing value. The envelope endpoints never fail because of the external API. `null` (never `0`) is used so "unavailable" is distinguishable from "nothing spent". Only a failed lookup returns `null`: while a cache entry is still fresh the API is not called, so an outage during that window is not visible and the cached amount (possibly `0`) is returned.
 
-**Affects:** `BudgetEnvelopeService`, the period-opening workflow, potentially a new `CacheModule`
+**Implementation:** Already in place:
+- `ExpenseServerEnvelopeSpendRepository` calls the external API with a 3 s timeout and validates the response with Zod; it throws on non-2xx, timeout, or invalid payload.
+- `BudgetEnvelopeService.getPeriodSpend()` catches any error, logs it, and returns `null`. The API is called once per distinct period.
+- An in-memory per-`year-month` cache avoids repeated calls: past periods are cached for the process lifetime (their spend is considered final); current and future periods for 60 s. Known limitation: a snapshot fetched while its period was still open is not refreshed once the period closes, so an expense recorded after that fetch is missing from `spentAmount` until the process restarts. The cache is a performance optimisation only — an expired entry is **not** served when the API is down (no stale-on-error), so the client sees `null` until the API recovers.
+- Auto-allocation is not affected: opening a period pre-fills envelopes from the static `BUDGET_ENVELOPE_AMOUNTS` constant and never calls the external API.
+
+**Affects:** `BudgetEnvelopeService`, `ExpenseServerEnvelopeSpendRepository`; no `CacheModule` needed.
 
 ---
 
