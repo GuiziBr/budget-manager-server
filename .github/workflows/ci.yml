@@ -32,6 +32,10 @@ jobs:
       EXPENSE_API_URL: http://localhost:4000
       EXPENSE_API_KEY: ci-api-key
       EXPENSE_API_USER_ID: 00000000-0000-4000-8000-000000000000
+      BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
+      BETTER_AUTH_URL: http://localhost:3001
+      FRONTEND_ORIGIN: http://localhost:3001
+      ADMIN_API_KEY: ci-admin-api-key-fedcba9876543210zz
 
     steps:
       - name: Checkout code
