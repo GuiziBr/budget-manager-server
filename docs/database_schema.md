@@ -4,8 +4,19 @@
 
 ```mermaid
 erDiagram
+    USER {
+        uuid id PK
+        string name
+        string email "unique"
+        string role "user | admin"
+        string external_user_id "nullable"
+        timestamp created_at
+        timestamp updated_at
+    }
+
     BUDGET_PERIOD {
         uuid id PK
+        uuid user_id FK "planned"
         int year
         int month
         timestamp created_at
@@ -40,6 +51,7 @@ erDiagram
 
     INSTALLMENT_GROUP {
         uuid id PK
+        uuid user_id FK "planned"
         string description
         decimal amount_per_installment
         int total_installments
@@ -50,6 +62,7 @@ erDiagram
 
     RECURRING_EXPENSE {
         uuid id PK
+        uuid user_id FK "planned"
         uuid category_id FK
         uuid payment_type_id FK
         uuid bank_id FK "nullable"
@@ -64,6 +77,7 @@ erDiagram
 
     EXPENSE {
         uuid id PK
+        uuid user_id FK "planned"
         uuid budget_period_id FK
         uuid category_id FK
         uuid payment_type_id FK
@@ -83,6 +97,7 @@ erDiagram
 
     BUDGET_ENVELOPE {
         uuid id PK
+        uuid user_id FK "planned"
         uuid budget_period_id FK
         uuid category_id FK
         decimal allocated_amount
@@ -92,6 +107,7 @@ erDiagram
 
     INCOME {
         uuid id PK
+        uuid user_id FK "planned"
         uuid budget_period_id FK
         string description
         decimal amount
@@ -101,6 +117,12 @@ erDiagram
         timestamp updated_at
     }
 
+    USER ||--o{ BUDGET_PERIOD : "owns"
+    USER ||--o{ INSTALLMENT_GROUP : "owns"
+    USER ||--o{ RECURRING_EXPENSE : "owns"
+    USER ||--o{ EXPENSE : "owns"
+    USER ||--o{ BUDGET_ENVELOPE : "owns"
+    USER ||--o{ INCOME : "owns"
     BUDGET_PERIOD ||--o{ EXPENSE : "has"
     BUDGET_PERIOD ||--o{ INCOME : "has"
     BUDGET_PERIOD ||--o{ BUDGET_ENVELOPE : "has"
@@ -120,6 +142,13 @@ erDiagram
 ---
 
 ## Entity Descriptions
+
+### `USER` and authentication tables (planned)
+Specified in [authentication.md](authentication.md). Better Auth also owns `sessions`, `accounts` and `verifications` (not drawn). These four tables have no `deleted_at`.
+- `role` is `user` (default) or `admin`; admins can edit the lookup tables.
+- `external_user_id` is the user's id on the external expense server (nullable; null means envelope spend is `null`).
+- `user_id` (marked "planned" in the diagram) is added `NOT NULL` to `budget_periods`, `budget_envelopes`, `expenses`, `installment_groups`, `recurring_expenses` and `incomes`. Every query is scoped by it. The one-period-per-month rule becomes unique per `(user_id, year, month)`.
+- The lookup tables (`CATEGORY`, `PAYMENT_TYPE`, `BANK`, `STORE`) are global and have no `user_id`.
 
 ### `BUDGET_PERIOD`
 Represents a calendar month (e.g., March 2026). All expenses and incomes for a given month are scoped to one period.

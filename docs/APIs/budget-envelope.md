@@ -29,6 +29,8 @@ Spend is not stored. It is fetched at query time from the external expense serve
 
 Configuration: `EXPENSE_API_URL`, `EXPENSE_API_KEY` (sent as `x-api-key`) and `EXPENSE_API_USER_ID` (the user whose expenses are summed).
 
+> **Planned change (multi-user, see [../authentication.md](../authentication.md#44-external-spend-api-mapping)):** `EXPENSE_API_USER_ID` is removed. Each user has an optional `external_user_id` (set through the admin API) that is sent to the expense server. A user without one gets `spentAmount: null` and `spendUpdatedAt: null`. The spend cache is keyed by user and month.
+
 ## Past-period rule
 
 A period is "past" when its year/month is earlier than the current UTC year/month. Envelopes of past periods cannot be created, updated or deleted (`422`).

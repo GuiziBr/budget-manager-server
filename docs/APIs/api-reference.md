@@ -1,6 +1,8 @@
 # API Reference
 
-One document per API (controller). All routes are served from the app root with no global prefix; the port comes from the `PORT` env var (default `3000`). No authentication is implemented.
+One document per API (controller). All routes are served from the app root with no global prefix; the port comes from the `PORT` env var (default `3000`).
+
+> **Authentication (specified, not yet implemented):** every endpoint below requires a signed-in user and only returns or changes that user's own data. The contract is in [../authentication.md](../authentication.md). Users are created by the owner through the admin API documented there (`/admin/users`, `x-admin-api-key`), not by a public sign-up. Budget data is private per user. The lookup resources (`/categories`, `/payment-types`, `/banks`, `/stores`) are shared: any signed-in user can read them, but `POST`, `PATCH` and `DELETE` require the `admin` role. Until it ships, endpoints are open and unscoped.
 
 | Document | Base route | Operations |
 |---|---|---|
@@ -39,6 +41,8 @@ Bodies, path params and query params are validated with Zod. A failure returns `
 
 | Status | Body |
 |---|---|
+| `401` | `{ "message": "Unauthorized", "statusCode": 401 }`: no session cookie, or an invalid or expired session. Applies to **every** endpoint. |
+| `403` | `{ "message": "Forbidden resource", "error": "Forbidden", "statusCode": 403 }`: a signed-in user without the `admin` role called a lookup `POST`, `PATCH` or `DELETE`. |
 | `400` validation | `{ "message": [ <Zod issue>, ... ], "error": "Bad Request", "statusCode": 400 }` |
 | `400` business rule | `{ "message": "<text>", "error": "Bad Request", "statusCode": 400 }` |
 | `404` | `{ "message": "<Entity> with id <id> not found", "error": "Not Found", "statusCode": 404 }` |
@@ -48,4 +52,6 @@ Bodies, path params and query params are validated with Zod. A failure returns `
 
 A Zod issue looks like `{ "code": "invalid_type", "path": ["name"], "message": "Invalid input: expected string, received undefined" }`. The details are logged server-side, never returned on `500`.
 
-Each endpoint document lists only the status codes that endpoint can produce.
+A record that belongs to another user is reported as `404`, exactly like a missing one.
+
+Each endpoint document lists only the status codes that endpoint can produce. `401` applies to all of them and is not repeated in each document.
