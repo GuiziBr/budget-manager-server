@@ -18,8 +18,11 @@ function normalizePath(rawUrl: string): string {
 }
 
 function pathOf(value: string): string {
+	// A leading "//" (or "/" plus a backslash) is parsed as a host, so
+	// "//api/x" becomes host "api" and hides the real path from the check.
+	const path = value.replace(/^[/\\]{2,}/, "/")
 	try {
-		return new URL(value, "http://localhost").pathname
+		return new URL(path, "http://localhost").pathname
 	} catch {
 		return value.split("?")[0]
 	}

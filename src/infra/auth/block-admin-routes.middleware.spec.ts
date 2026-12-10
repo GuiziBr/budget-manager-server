@@ -34,6 +34,10 @@ describe("blockBetterAuthAdminRoutes", () => {
 		"/api/auth/x/%2e%2e/admin/create-user",
 		"/api/auth/x/%2E%2E%2Fadmin/create-user",
 		"/api/auth/./admin/list-users",
+		"//api/auth/admin/list-users",
+		"///api/auth/admin/list-users",
+		"/%2Fapi/auth/admin/list-users",
+		"/\\api/auth/admin/list-users",
 		"/api/auth/x\\..\\admin/list-users"
 	])("should answer 404 for %s", (url) => {
 		run(url)
