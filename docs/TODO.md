@@ -6,34 +6,17 @@ Items remaining to complete the software specification.
 
 ## Functional Gaps
 
-### API Reference
+### API Reference (done)
 
-Document every endpoint with:
-- HTTP method and route (e.g., `POST /budget-periods`)
-- Request body shape and field types
-- Response body shape and field types
-- Possible HTTP status codes and what triggers each
+One document per controller in [APIs/](APIs/api-reference.md), covering every route of Budget Period, Budget Envelope, Expense, Installment Group, Recurring Expense, Income, Category, PaymentType, Bank and Store: method and route, request and response shapes, and the status codes each endpoint can produce.
 
-Covers all domains: Budget Period, Budget Envelope, Expense, Installment Group, Recurring Expense, Income, Category, PaymentType, Bank, Store.
+### Error Handling Contract (done)
 
-### Error Handling Contract
+The standard error body for 400 (Zod issues and business rules), 404, 409, 422 and 500 is defined in [APIs/api-reference.md](APIs/api-reference.md#error-responses).
 
-Define the standard error response shape returned by the API for all failure cases. For example:
+### External API Contract (done)
 
-- What does a 400 body look like? (Zod issue array, single message string, or structured object?)
-- What does a 404 body look like?
-- What does a 409 body look like?
-- What does a 500 body look like?
-
-Consumers need to know what to parse on failure.
-
-### External API Contract
-
-Document the external spend API used for budget envelope actual-spend data:
-- Base URL and auth mechanism
-- Request format (e.g., `GET /balances?category=Groceries&month=2026-03`)
-- Response shape
-- Behavior when the API is unavailable — does the system error, return null, or use a cached value?
+The external expense server used for budget envelope actual-spend data is documented in [APIs/expense-server-balance.md](APIs/expense-server-balance.md): endpoint, `x-api-key` auth, request, response shape and errors. How this server calls it (env vars `EXPENSE_API_URL`, `EXPENSE_API_KEY`, `EXPENSE_API_USER_ID`, 3 s timeout, caching) and what happens when it is unavailable (`spentAmount: null`, never an error) are in [APIs/budget-envelope.md](APIs/budget-envelope.md#envelope-spend) and OQ-007 in [open-questions.md](open-questions.md).
 
 ---
 

@@ -15,6 +15,8 @@ One document per API (controller). All routes are served from the app root with 
 | [bank.md](bank.md) | `/banks` | list, get, create, update, delete |
 | [store.md](store.md) | `/stores` | list, get, create, update, delete |
 
+External dependency (not an endpoint of this API): [expense-server-balance.md](expense-server-balance.md), the spend API used by budget envelopes.
+
 ## Conventions shared by every endpoint
 
 ### Data types
