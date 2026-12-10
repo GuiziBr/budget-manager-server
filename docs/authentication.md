@@ -31,7 +31,7 @@ Owner (curl/Postman) ──x-admin-api-key──► NestJS /admin/users
 
 - **The NestJS server owns authentication.** Users, sessions and credentials live in the same PostgreSQL database as the budget data, so every user-owned table can reference `users.id` with a real foreign key.
 - **The browser only talks to the Next.js origin.** Next.js forwards auth and API calls to NestJS using `rewrites()` (see [Frontend integration](#5-frontend-integration)). The session cookie is therefore **first-party** to the frontend domain, which avoids third-party and cross-site cookie problems.
-- **The session cookie is `HttpOnly`.** No token is ever readable from JavaScript, and nothing is stored in `localStorage`.
+- **The session cookie is `HttpOnly`**, so JavaScript cannot read it, and nothing is stored in `localStorage`. Better Auth's sign-in and get-session **response bodies also contain the session `token`**, which JavaScript can read. The frontend must ignore it: never store, log or forward it. The backend should strip `token` from browser-facing auth responses (for example with a Better Auth after hook) if that proves feasible in implementation; until then this is a frontend rule. An XSS bug could still make same-origin requests as the signed-in user, so XSS prevention (CSP, no unsafe HTML) remains required.
 - **Sessions are stored in the database**, so sign-out and password-change revocation take effect immediately (unlike stateless JWTs).
 - **Fail closed.** A global NestJS guard (`AuthGuard`) is registered for the whole app. A new controller is protected automatically. Public access is opt-in per route with `@AllowAnonymous()` and is used only for the admin API (which has its own key guard).
 
@@ -43,7 +43,11 @@ Stack: `better-auth` (core, Prisma adapter, `admin` plugin) and `@thallesp/nestj
 
 Mounted under `/api/auth` on the NestJS server. Browser calls must come from a [trusted origin](#6-configuration) (the `Origin` header is checked).
 
-**Public sign-up is disabled** (`emailAndPassword.disableSignUp: true`): `POST /api/auth/sign-up/email` is rejected with `400` `{ code: "EMAIL_PASSWORD_SIGN_UP_DISABLED" }`. The frontend must not offer a sign-up form. Better Auth's own admin routes (`/api/auth/admin/*`) answer `401` to any browser call without an admin session; they are not used by this project and the owner's admin API is the supported way to manage users.
+**Public sign-up is disabled** (`emailAndPassword.disableSignUp: true`): `POST /api/auth/sign-up/email` is rejected with `400` `{ code: "EMAIL_PASSWORD_SIGN_UP_DISABLED" }`. The frontend must not offer a sign-up form. **Better Auth's own admin routes (`/api/auth/admin/*`) must not be reachable over HTTP by any user session, admins included.** By default the plugin's `admin` role may call `impersonate-user`, `set-role`, `set-user-password`, `list-users` and more, which would let a lookup-editing admin read other users' budget data or take over accounts. The project must therefore:
+1. Define custom access control for the plugin in which the `admin` and `user` roles have **no** `user` or `session` permissions (the roles exist only so `users.role` can drive the lookup check), and
+2. As defense in depth, reject `/api/auth/admin/*` with `404` in a Nest middleware that runs before the Better Auth handler.
+
+The owner's admin API ([3.1](#31-user-management-admin-api)) is the only supported way to manage users.
 
 Verified in the spike (sign-up was open there; it is closed in the target design):
 
@@ -76,13 +80,22 @@ User shape returned to the client:
 | `role` | `"user"` \| `"admin"` | use it to show or hide lookup-editing screens |
 | `createdAt`, `updatedAt` | date | |
 
-`externalUserId` (see [4.4](#44-external-spend-api-mapping)) is server-side only and is not returned to the browser.
+`externalUserId` (see [4.4](#44-external-spend-api-mapping)) is server-side only: the field is declared with `returned: false`, so it never appears in sign-in or session responses. Server code reads it from the `users` table by `userId` (not from the session object).
 
 Session shape: `{ id, userId, token, expiresAt, ipAddress, userAgent, createdAt, updatedAt }`. Session lifetime is **7 days** (Better Auth default).
 
 ### 3.1 User management (admin API)
 
-Because there is no sign-up page, the owner manages users by calling a small admin API directly. It is a NestJS controller in this repository that calls Better Auth **server-side** (functions of Better Auth's `admin` plugin such as `createUser` and `setRole`), which works even though public sign-up is disabled.
+Because there is no sign-up page, the owner manages users by calling a small admin API directly. It is a NestJS controller in this repository that runs the operations **server-side, without any user session**:
+
+| Operation | How it is done |
+|---|---|
+| Create user | `auth.api.createUser(...)` from the `admin` plugin. Called server-side with no request headers, the plugin skips its permission check, so it works while public sign-up is disabled. |
+| Set role | `(await auth.$context).internalAdapter.updateUser(id, { role })`. The plugin's `setRole` endpoint is **not** used: it requires headers and an admin session. |
+| Set `name` / `externalUserId` | `internalAdapter.updateUser(id, { ... })`. |
+| Reset password | `ctx.password.hash(newPassword)` then `internalAdapter.updatePassword(id, hash)` (creating the credential account if missing), then `internalAdapter.deleteSessions(id)`. The plugin's `setUserPassword` endpoint is **not** used, for the same reason. |
+
+Because these run in-process behind `AdminApiKeyGuard`, no user session can authorize them, and the HTTP routes of the plugin stay blocked ([3.0](#30-sign-in-and-session-served-by-better-auth)).
 
 **Authentication:** a static secret in the `x-admin-api-key` header, compared in constant time against the `ADMIN_API_KEY` env var. The routes are marked `@AllowAnonymous()` so the session guard does not apply, and use their own guard instead. A missing or wrong key returns `401`. The key is a server secret: it must never be put in the frontend, in `NEXT_PUBLIC_*` variables or in git. The `admin` **role** is unrelated to this key: the role only grants lookup editing, and no user session can call `/admin/*`.
 
@@ -151,7 +164,7 @@ An admin is subject to exactly the same rules: they see only their own budget da
 - The four lookup tables are **global**: one shared set, no `user_id`. Every signed-in user reads them (for example to fill dropdowns). See [ADR-008](architecture-decisions.md#adr-008-lookup-tables-are-global-with-admin-only-writes).
 - `POST`, `PATCH` and `DELETE` on `/categories`, `/payment-types`, `/banks` and `/stores` require the `admin` role, enforced by the guard's roles check (`@Roles(["admin"])`). A signed-in non-admin gets **`403`**. `GET` routes stay open to any signed-in user.
 - Role is stored in `users.role` (Better Auth `admin` plugin, default `"user"`) and changed only through the admin API. The role is read from the session user on every request.
-- Existing lookup business rules are unchanged: names unique ignoring case (now globally), and deletion is rejected with `409` while the row is still referenced (see below).
+- Existing lookup business rules are unchanged: names unique ignoring case (now globally), and deletion is rejected with `409` while the row has **active** references (see below).
 
 **Lookup deletion and other users' data.** Today `DELETE` on a lookup is rejected with `409` while it is referenced by an active recurring expense, or by an expense or budget envelope in the current or a future budget period; past-period references do not block and keep their link (soft delete). This check is not scoped by user and **must stay that way**: because lookups are shared, it has to look at every user's rows, otherwise an admin could delete a category another user still uses. This was confirmed in `prisma-category.repository.ts` (and the bank, store and payment-type repositories use the same guard).
 
@@ -161,7 +174,7 @@ Each user has an optional `users.external_user_id` (nullable string, stored as a
 
 - When calling the external expense server for a user, the server sends that user's `external_user_id`.
 - A user with no `external_user_id` gets `spentAmount: null` and `spendUpdatedAt: null`, exactly like when the external API is unavailable ([OQ-007](open-questions.md)).
-- The spend cache key becomes `userId + year-month`.
+- The spend cache key becomes `userId + externalUserId + year-month`. Because the mapping is part of the key, changing a user's `external_user_id` makes old entries unreachable (they are never reused for the new mapping, even for past periods that are otherwise cached for the process lifetime), and a response still in flight for the old mapping can only be stored under the old key. Entries for old mappings are bounded by the existing cache and disappear on restart.
 - The `EXPENSE_API_USER_ID` env var is removed. `EXPENSE_API_URL` and `EXPENSE_API_KEY` stay.
 
 ### 4.5 Seed data
@@ -277,11 +290,12 @@ Notes:
 
 ### Backend wiring (summary)
 
+- A global `OriginGuard` (or middleware) implementing the CSRF rule in [section 7](#7-security-requirements) for all state-changing routes, and a middleware returning `404` for `/api/auth/admin/*`.
 - `NestFactory.create(AppModule, { bodyParser: false })`. The Better Auth module re-adds JSON and URL-encoded body parsers for non-auth routes, and existing `ZodValidationPipe` endpoints are unaffected.
 - `AuthModule.forRootAsync` registers the global guard and the `/api/auth/*` handler, using the existing `DatabaseService` (`PrismaClient`) through the Prisma adapter.
 - Ids are UUIDs (`advanced.database.generateId: "uuid"`), consistent with the rest of the schema.
 - `emailAndPassword: { enabled: true, disableSignUp: true }`; the `admin` plugin enabled for server-side user creation, role changes and password changes. The plugin adds `role`, `banned`, `ban_reason` and `ban_expires` columns to `users` and `impersonated_by` to `sessions` (additive; the ban columns are unused in this version).
-- `user.additionalFields.externalUserId` (string, optional, `input: false`).
+- `user.additionalFields.externalUserId` (string, optional, `input: false`, `returned: false`).
 - A NestJS `AdminUsersController` (`/admin/users`) guarded by an `AdminApiKeyGuard` that reads `ADMIN_API_KEY`.
 - New Prisma models `User`, `Session`, `Account`, `Verification`, mapped to `users`, `sessions`, `accounts`, `verifications` (snake_case columns, `Timestamptz(3)`), plus `user_id` on the user-owned tables.
 
@@ -291,8 +305,8 @@ Notes:
 |---|---|
 | Passwords | Hashed by Better Auth (scrypt by default). Minimum 8 characters. Never log or return password fields. |
 | Transport | HTTPS only in production (`Secure` cookie). |
-| CSRF | `SameSite=Lax` cookie plus Better Auth's `Origin` check against `trustedOrigins`. State-changing calls use `POST`, `PATCH` and `DELETE` only, never `GET`. |
-| XSS | Session token is `HttpOnly`; never place it in `localStorage` or the DOM. |
+| CSRF | `SameSite=Lax` cookie, plus an explicit check on **every state-changing request to the API** (`POST`, `PATCH`, `PUT`, `DELETE`), not only `/api/auth/*`: the `Origin` header, when present, must equal `FRONTEND_ORIGIN` (otherwise `403`), and bodies must be `application/json`. Browsers always send `Origin` on cross-origin and same-site form posts, so a request from another subdomain is rejected; requests with no `Origin` (the Next.js server calling the API, curl) are allowed. `Lax` alone does not stop same-site subdomains. `GET` never changes state. |
+| XSS | Session cookie is `HttpOnly`; never place the response-body `token` in `localStorage`, the DOM or logs. Use a strict CSP and avoid unsafe HTML. |
 | Brute force | Keep Better Auth's built-in rate limiting enabled for `/api/auth/*`. Add a stricter limit on sign-in and on `/admin/*`. |
 | Admin API | Public sign-up disabled; admin routes need `x-admin-api-key` (constant-time compare); the key never reaches the browser; every call is logged without secrets. Rotate the key by changing the env var. |
 | Enumeration | Same error for wrong email and wrong password. With sign-up disabled, the public surface cannot be used to discover which emails exist. |
@@ -343,4 +357,4 @@ Validated in a spike branch against this repository's stack: Prisma 7.10 with `@
 - Without a cookie every existing route returns `401`; with a valid session they return their normal responses. `ZodValidationPipe` bodies still validate after disabling Nest's body parser.
 - Sign-up, sign-in (including a wrong-password `401`) and `get-session` behave as documented above; the session cookie is `HttpOnly`. Sign-up was open in the spike.
 
-Not yet validated (taken from Better Auth's documentation and source, to be confirmed in implementation): `disableSignUp` together with the `admin` plugin's server-side `createUser` and `setRole`; the `@Roles` decorator against the plugin's `role` field; `additionalFields` for `externalUserId`; the admin API controller; the `twoFactor` and passkey plugin migrations; behaviour through the Vercel proxy; the Docker dev server.
+Not yet validated (taken from Better Auth's documentation and source, to be confirmed in implementation): `disableSignUp` together with the `admin` plugin's server-side `createUser`; `auth.$context` (`internalAdapter`, `password.hash`) for role and password changes (the plugin's `setRole` and `setUserPassword` need an admin session, so they are not used); custom access control that removes the `user` and `session` permissions from the `admin` role; the `@Roles` decorator against the plugin's `role` field; `returned: false`; `additionalFields` for `externalUserId`; the admin API controller; the `twoFactor` and passkey plugin migrations; behaviour through the Vercel proxy; the Docker dev server.

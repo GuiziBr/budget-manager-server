@@ -30,10 +30,11 @@ Resolved in [open-questions.md](open-questions.md): OQ-010 (lookups global, admi
 
 Implementation checklist (not started):
 - Better Auth tables and `admin` plugin migration; `AuthModule`, global guard, `bodyParser: false`; env vars `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `FRONTEND_ORIGIN`, `ADMIN_API_KEY`; remove `EXPENSE_API_USER_ID`; replace the hard-coded CORS origin; add `helmet`.
-- Admin API (`/admin/users`: create, list, update, set password) with `AdminApiKeyGuard`.
+- Admin API (`/admin/users`: create, list, update, set password) with `AdminApiKeyGuard`, using `auth.api.createUser` and `auth.$context` (not the plugin's session-bound `setRole` / `setUserPassword`).
+- Block Better Auth's `/api/auth/admin/*` (custom access control with no `user`/`session` permissions, plus a `404` middleware); global `OriginGuard` for state-changing routes; `returned: false` on `externalUserId`.
 - `@Roles(["admin"])` on lookup writes (Category, PaymentType, Bank, Store); keep the delete guard unscoped by user.
 - `user_id` on user-owned tables with scoped repositories and cross-tenant tests; per-user budget-period uniqueness and period-open flow.
-- Per-user envelope spend (`external_user_id`, cache key).
+- Per-user envelope spend (`external_user_id`, cache key `userId + externalUserId + year-month`).
 - Reset and re-seed dev databases (no backfill); seed script creates a dev-only admin user.
 - Update `.env`, Docker Compose, the Environment & Deployment docs, `qa-postman-guide.md` (sign-in step, new env vars) and CLAUDE.md (Nest v12, auth layer rules).
 

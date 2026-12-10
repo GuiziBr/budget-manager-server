@@ -104,7 +104,7 @@ The chosen approach is a deliberate pragmatic trade-off: `PrismaExpenseRepositor
 
 ## ADR-008: Lookup tables are global with admin-only writes
 
-**Decision:** `categories`, `payment_types`, `banks` and `stores` stay global tables with no `user_id`. Every signed-in user can read them. Creating, updating and deleting them requires the `admin` role (`403` otherwise), enforced server-side with the guard's roles check. The `admin` role has no other power: an admin sees only their own budget data. Roles are `user` (default) and `admin`, stored in `users.role` by Better Auth's `admin` plugin and changed through the owner's admin API.
+**Decision:** `categories`, `payment_types`, `banks` and `stores` stay global tables with no `user_id`. Every signed-in user can read them. Creating, updating and deleting them requires the `admin` role (`403` otherwise), enforced server-side with the guard's roles check. The `admin` role has no other power: an admin sees only their own budget data. The plugin's own HTTP admin routes (impersonation, set-role, set-password) are blocked for every session, so the role cannot be used to reach other users' data or accounts. Roles are `user` (default) and `admin`, stored in `users.role` by Better Auth's `admin` plugin and changed through the owner's admin API.
 
 **Why:**
 - Lookups are reference data that all users pick from. One shared set avoids seeding defaults per user, avoids per-user uniqueness rework, and keeps the period-open flow (one envelope per category with `has_budget_envelope`) simple.

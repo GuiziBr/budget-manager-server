@@ -114,7 +114,7 @@ Undecided business rules, functional constraints, and implementation choices tha
 
 **Decision:** Global and shared. There is one set of lookup rows with no `user_id`. Every signed-in user reads them; only users with the `admin` role can create, update or delete them (`403` for everyone else). An admin is otherwise a normal user and sees only their own budget data. Per-user custom lookups are out of scope and can be added later with a nullable `user_id`.
 
-**Implementation (planned):** `@Roles(["admin"])` on the write routes of the four lookup controllers. Uniqueness (names, ignoring case) and the delete guard (409 while referenced) stay global and unscoped by user, so deleting a lookup still checks every user's data. See [authentication.md](authentication.md#43-roles) and [ADR-008](architecture-decisions.md#adr-008-lookup-tables-are-global-with-admin-only-writes).
+**Implementation (planned):** `@Roles(["admin"])` on the write routes of the four lookup controllers. Uniqueness (names, ignoring case) and the delete guard stay global and unscoped by user: deletion returns `409` only while there are **active** references (active recurring expenses, or expenses and envelopes in the current or a future period; past-period references do not block), and the check covers every user's data. See [authentication.md](authentication.md#43-roles) and [ADR-008](architecture-decisions.md#adr-008-lookup-tables-are-global-with-admin-only-writes).
 
 ---
 
