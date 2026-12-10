@@ -1,6 +1,6 @@
 # Expense Server API (external)
 
-This is the contract of the **external expense server** that this API calls to compute budget envelope spend; it is not an endpoint of this API. Base URL, API key and user id come from `EXPENSE_API_URL`, `EXPENSE_API_KEY` and `EXPENSE_API_USER_ID`. See [budget-envelope.md](budget-envelope.md#envelope-spend) for how it is used, cached, and how failures are handled (when a lookup fails the envelope endpoints return `spentAmount: null` instead of failing; a still-fresh cached value is served without calling this API).
+This is the contract of the **external expense server** that this API calls to compute budget envelope spend; it is not an endpoint of this API. Base URL, API key and user id come from `EXPENSE_API_URL`, `EXPENSE_API_KEY` and `EXPENSE_API_USER_ID`. (Planned: the user id becomes per user, taken from `users.external_user_id`, and `EXPENSE_API_USER_ID` is removed; see [../authentication.md](../authentication.md#44-external-spend-api-mapping).) See [budget-envelope.md](budget-envelope.md#envelope-spend) for how it is used, cached, and how failures are handled (when a lookup fails the envelope endpoints return `spentAmount: null` instead of failing; a still-fresh cached value is served without calling this API).
 
 ## GET /balance/envelopes/:year/:month
 

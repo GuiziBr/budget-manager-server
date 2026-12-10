@@ -2,6 +2,8 @@
 
 Base route: `/payment-types`. Lookup table describing how an expense was paid. Names are unique among active payment types, ignoring case ("Credit Card" and "credit card" are duplicates).
 
+> **Access (specified, see [../authentication.md](../authentication.md#43-roles)):** this table is shared by all users. `GET` routes need any signed-in user. `POST`, `PATCH` and `DELETE` need the `admin` role and return **`403`** to other users; every route also returns **`401`** without a session.
+
 ## Resource
 
 | Field | Type | Notes |

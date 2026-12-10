@@ -2,6 +2,8 @@
 
 Base route: `/banks`. Lookup table of banks/card issuers that expenses can reference. Names are unique among active banks, ignoring case ("Nubank" and "nubank" are duplicates).
 
+> **Access (specified, see [../authentication.md](../authentication.md#43-roles)):** this table is shared by all users. `GET` routes need any signed-in user. `POST`, `PATCH` and `DELETE` need the `admin` role and return **`403`** to other users; every route also returns **`401`** without a session.
+
 ## Resource
 
 | Field | Type | Notes |

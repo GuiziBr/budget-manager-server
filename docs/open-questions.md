@@ -107,3 +107,49 @@ Undecided business rules, functional constraints, and implementation choices tha
 **Decision:** Allow full updates — any field except FK references (`categoryId`, `paymentTypeId`, `bankId`, `storeId`) can be patched; future-generated rows use the new values.
 
 **Implementation:** Already in place — `UpdateRecurringExpenseDTO` exposes `description`, `amount`, and `cancelledAt`. No code changes required.
+
+---
+
+## OQ-010 — Are lookup tables (Category, PaymentType, Bank, Store) shared or per user? ✅ Resolved
+
+**Decision:** Global and shared. There is one set of lookup rows with no `user_id`. Every signed-in user reads them; only users with the `admin` role can create, update or delete them (`403` for everyone else). An admin is otherwise a normal user and sees only their own budget data. Per-user custom lookups are out of scope and can be added later with a nullable `user_id`.
+
+**Implementation (planned):** `@Roles(["admin"])` on the write routes of the four lookup controllers. Uniqueness (names, ignoring case) and the delete guard (409 while referenced) stay global and unscoped by user, so deleting a lookup still checks every user's data. See [authentication.md](authentication.md#43-roles) and [ADR-008](architecture-decisions.md#adr-008-lookup-tables-are-global-with-admin-only-writes).
+
+---
+
+## OQ-011 — How does the external spend API map to individual users? ✅ Resolved
+
+**Decision:** A nullable `external_user_id` column on `users`, set by the owner through the admin API. A user without one gets `spentAmount: null` and `spendUpdatedAt: null`, the same degradation as OQ-007. The spend cache key includes the user (`userId + year-month`). `EXPENSE_API_USER_ID` is removed from the environment.
+
+**Implementation (planned):** `BudgetEnvelopeService` and `ExpenseServerEnvelopeSpendRepository` take the user's `external_user_id`; env schema drops `EXPENSE_API_USER_ID`. See [authentication.md](authentication.md#44-external-spend-api-mapping).
+
+---
+
+## OQ-012 — Which transactional email provider is used? ⏳ Future scope
+
+**Context:** Self-service password reset, email verification and magic links need outgoing email. Phase 1 of [authentication.md](authentication.md#8-roadmap) does **not** need it, because users are created by the owner and passwords are reset through the admin API.
+
+**State:** Deferred. To be decided when one of those features is scheduled: provider (for example Resend or SES), sender domain with SPF/DKIM, and whether email verification is required.
+
+---
+
+## OQ-013 — Is sign-up open to anyone or restricted? ✅ Resolved
+
+**Decision:** Restricted. There is no public sign-up and no sign-up page. The owner creates users manually through an admin API protected by an API key. See [authentication.md](authentication.md#31-user-management-admin-api).
+
+**Implementation (planned):** `emailAndPassword.disableSignUp: true`; `admin` plugin used server-side; `AdminUsersController` guarded by `ADMIN_API_KEY`.
+
+---
+
+## OQ-014 — What happens to a user's data when the user is deleted? ✅ Resolved (deferred)
+
+**Decision:** There is no user deletion and no ban in this version, so the question does not arise. The admin API has no delete or ban endpoint; a user who must lose access has their password reset to a random value, which also revokes their sessions. If deletion is ever added it needs its own decision on data retention (block while data exists, cascade, or ban instead).
+
+---
+
+## OQ-015 — What are the production URLs, and do Vercel preview deployments need to sign in?
+
+**Context:** `FRONTEND_ORIGIN`, `BETTER_AUTH_URL` and the Better Auth trusted origins depend on the real frontend and API domains. Passkeys (future scope) are also bound to the production domain.
+
+**State:** Open. Not needed to implement or test locally (`http://localhost:3001` for the frontend); needed before the first deployment. Default if not decided: no preview-deployment sign-in, no wildcard origins.

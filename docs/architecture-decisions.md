@@ -74,3 +74,46 @@ The chosen approach is a deliberate pragmatic trade-off: `PrismaExpenseRepositor
 **Why:** The field requires querying `Income` records for the same budget period at expense query time. Implementing it correctly (avoiding N+1 for cross-period list queries, handling periods with no salary income) adds meaningful complexity. Deferring it keeps the expense domain self-contained and unblocks the rest of the implementation.
 
 **Rejected:** Implementing it immediately. The spec describes it as a derived metric with a clear formula — it is straightforward to add later by injecting `IncomeService` into `ExpenseService`. `IncomeModule` already exports `IncomeService` in anticipation of this.
+
+---
+
+## ADR-007: Authentication with Better Auth hosted in the NestJS server
+
+**Decision:** Users authenticate with cookie-based, database-backed sessions issued by [Better Auth](https://github.com/better-auth/better-auth), mounted inside this NestJS server (`@thallesp/nestjs-better-auth`) and using the existing Prisma/PostgreSQL database. A global `AuthGuard` protects every route; public access is opt-in. The Next.js frontend on Vercel proxies `/api/auth/*` and the API through `rewrites()` so the session cookie is first-party. Each user-owned table gets a `user_id` and every query is scoped by it. Full contract in [authentication.md](authentication.md).
+
+**Why:**
+- The product is multi-user, so users must be real rows that budget data can reference with foreign keys. Hosting auth next to the data gives one database, one migration history and no user sync.
+- Server-side sessions are revocable immediately (sign-out, password change, "sign out everywhere"). The `HttpOnly` cookie keeps tokens away from JavaScript.
+- Proxying through Next.js removes the cross-site cookie problems of a separate API domain and keeps WebAuthn on a single origin.
+- MFA (TOTP, backup codes) and passkeys are opt-in plugins with additive migrations, so the later roadmap needs no redesign.
+- The global guard fails closed: a forgotten `@UseGuards` cannot expose a new controller.
+- Validated in a spike on the real stack (Prisma 7 adapter, NestJS 12, webpack, UUID ids).
+
+**User provisioning:** there is no public sign-up. The owner creates and manages users by calling an admin API (`/admin/users`: create, list, update name/role/external id, set password), protected by an `ADMIN_API_KEY` header, which uses Better Auth's `admin` plugin server-side with `disableSignUp: true`. This removes the sign-up page, the abuse surface and the need for an email provider in phase 1. There is no user deletion or ban in this version.
+
+**Rejected:**
+- *Open self-service sign-up* — exposes a personal finance app to abuse and support load for no benefit with a handful of known users.
+- *Hand-rolled Passport + JWT* — we would own refresh rotation, reuse detection, password hashing, rate limiting and MFA. Worst security and maintenance trade for a small team.
+- *Managed identity provider (Clerk, Auth0, WorkOS)* — less to operate, but adds cost and lock-in, and still needs a local `users` table keyed by the provider's `sub`. Reasonable fallback if password recovery, email deliverability or compliance becomes a burden.
+- *Better Auth inside Next.js with the JWT plugin, API verifying via JWKS* — keeps auth next to the frontend, but short-lived stateless tokens weaken revocation and Vercel serverless would own writes to the auth tables.
+- *Calling the API cross-origin with cookies or `Authorization` headers* — needs `SameSite=None` or tokens in browser storage; the proxy avoids both.
+- *Returning `403` for another user's record* — leaks that the id exists. `404` is used instead.
+- *Using the `admin` role (and a signed-in admin session) to manage users instead of an API key* — would need a bootstrapped admin account and cookie handling from curl/Postman. The API key is simpler for one owner; the role is kept only for lookup editing (ADR-008). Can be revisited if an admin UI is built.
+
+---
+
+## ADR-008: Lookup tables are global with admin-only writes
+
+**Decision:** `categories`, `payment_types`, `banks` and `stores` stay global tables with no `user_id`. Every signed-in user can read them. Creating, updating and deleting them requires the `admin` role (`403` otherwise), enforced server-side with the guard's roles check. The `admin` role has no other power: an admin sees only their own budget data. Roles are `user` (default) and `admin`, stored in `users.role` by Better Auth's `admin` plugin and changed through the owner's admin API.
+
+**Why:**
+- Lookups are reference data that all users pick from. One shared set avoids seeding defaults per user, avoids per-user uniqueness rework, and keeps the period-open flow (one envelope per category with `has_budget_envelope`) simple.
+- The `role` column and the guard's roles check come with the already planned Better Auth setup, so the cost is a decorator on the write routes of four controllers.
+- Existing lookup rules stay valid and intentionally global: names unique ignoring case, and the delete guard rejecting with `409` while the row is referenced by active recurring expenses or by current or future expenses and envelopes. That guard is not scoped by user and must remain so, because another user's data may reference the row (confirmed in the current repositories).
+
+**Rejected:**
+- *Per-user lookups, each user seeded with defaults* — more data and migration work, and every default change must be copied to every user.
+- *Hybrid (nullable `user_id`, `NULL` = system default)* — flexible, but adds ownership and uniqueness rules nobody asked for yet. Can be added later without breaking this design.
+- *Global and editable by every user* — one user renaming or deleting "Grocery" would change everyone's data.
+- *Global and read-only, edited only by SQL or seed* — no way to maintain the lists in production without database access.
+
