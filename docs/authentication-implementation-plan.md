@@ -29,7 +29,7 @@ Working checklist for implementing [authentication.md](authentication.md) ([ADR-
 | 3 Lookup admin roles | `feat/lookup-admin-roles` | Merged, [#146](https://github.com/GuiziBr/budget-manager-server/pull/146) |
 | 4 Tenancy (`user_id`) | `feat/tenancy-user-id` | Done, in review |
 | 5 Per-user envelope spend | `feat/per-user-envelope-spend` | Not started |
-| 6 Seed | `feat/auth-seed` | Not started |
+| 6 Seed | `feat/auth-seed` | Done inside PR 4 |
 | 7 Docs | `docs/auth-implementation` | Not started |
 
 ---
@@ -90,7 +90,7 @@ Spec: [section 4.2](authentication.md#42-tenancy-users-only-see-their-own-data).
 - [x] `PrismaBudgetPeriodRepository.openPeriod`: scope the installment-group scan, recurring generation and envelope generation to the requesting user
 - [x] `lockLookupsForShare` raw SQL stays global
 - [x] Cross-tenant test per domain: user B cannot read, update or delete user A's record (`test/tenancy.e2e-spec.ts`, plus the `409` unscoped lookup delete guard test that PR 3 deferred)
-- [x] Update `test/lookup-race.e2e-spec.ts`. The seed wipe needed no change; the seed scripts now set `user_id` from an existing user named by `SEED_USER_EMAIL` (interim until PR 6 creates the dev admin)
+- [x] Update `test/lookup-race.e2e-spec.ts`. The seed wipe needed no change; the seed scripts now set `user_id`, and `seed.ts` upserts the dev admin (pulled forward from PR 6)
 - [x] Update `database_schema.md` (remove "planned" on `user_id`)
 
 ## PR 5: per-user envelope spend (`feat/per-user-envelope-spend`)
@@ -103,14 +103,16 @@ Spec: [section 4.4](authentication.md#44-external-spend-api-mapping).
 - [ ] Remove `EXPENSE_API_USER_ID` from `env.ts`, `env.spec.ts`, `.env.example`, `docker-compose.yml`, `.github/workflows/ci.yml`
 - [ ] Update the spend repository spec, service spec and [APIs/budget-envelope.md](APIs/budget-envelope.md) / [APIs/expense-server-balance.md](APIs/expense-server-balance.md)
 
-## PR 6: seed (`feat/auth-seed`)
+## PR 6: seed (`feat/auth-seed`), pulled into PR 4
+
+Done in PR 4 (#147). Nothing left here unless review finds issues.
 
 Spec: [section 4.5](authentication.md#45-seed-data).
 
-- [ ] `prisma/seed.ts` creates one dev-only admin user (credentials from seed env vars, documented beside the script) and attaches all seeded budget data to it; keep refusing `NODE_ENV=production`
-- [ ] Lookups stay global and unchanged; transactional tables are still wiped and reseeded each run
-- [ ] Verify `ts-node` (CommonJS) can import Better Auth for password hashing; if not, hash with the library's hasher through a dynamic `import()` or insert the credential account another way
-- [ ] Update the "Database Seed Scripts" section of [TODO.md](TODO.md)
+- [x] `prisma/seed.ts` creates one dev-only admin user (credentials from seed env vars, documented beside the script) and attaches all seeded budget data to it; keep refusing `NODE_ENV=production`
+- [x] Lookups stay global and unchanged; transactional tables are still wiped and reseeded each run
+- [x] Verify `ts-node` (CommonJS) can import Better Auth for password hashing; if not, hash with the library's hasher through a dynamic `import()` or insert the credential account another way
+- [x] Update the "Database Seed Scripts" section of [TODO.md](TODO.md)
 
 ## PR 7: documentation and project rules (`docs/auth-implementation`)
 

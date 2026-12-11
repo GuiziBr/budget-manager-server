@@ -28,20 +28,53 @@ async function wipeTransactionalData(db: Db) {
 	console.log("  transactional tables cleared")
 }
 
-// Interim owner lookup until the seed creates its own dev admin: seeded rows
-// need a user_id, so the user must already exist (create it through the admin
-// API, see docs/authentication.md section 3.1).
-async function findSeedOwner(db: Db) {
-	const email = process.env.SEED_USER_EMAIL
-	if (!email) {
-		throw new Error("Set SEED_USER_EMAIL to the email of an existing user")
+// Dev-only admin that owns all seeded budget data. Credentials come from the
+// seed environment (see .env.example): SEED_USER_EMAIL and SEED_USER_PASSWORD
+// (8+ characters), optionally SEED_USER_NAME. Safe to re-run: the user is
+// upserted and its password reset to the configured value.
+async function upsertSeedOwner(db: Db) {
+	const email = process.env.SEED_USER_EMAIL?.trim().toLowerCase()
+	const password = process.env.SEED_USER_PASSWORD
+	if (!(email && password)) {
+		throw new Error("Set SEED_USER_EMAIL and SEED_USER_PASSWORD to seed")
 	}
-	const user = await db.user.findUnique({
-		where: { email: email.toLowerCase() }
+	if (password.length < 8) {
+		throw new Error("SEED_USER_PASSWORD must be at least 8 characters")
+	}
+
+	// better-auth is ESM-only; Node 22+ can require() it from this CommonJS script.
+	const { hashPassword } = await import("better-auth/crypto")
+	const hash = await hashPassword(password)
+
+	const user = await db.user.upsert({
+		where: { email },
+		update: { role: "admin" },
+		create: {
+			email,
+			name: process.env.SEED_USER_NAME ?? "Dev Admin",
+			role: "admin",
+			emailVerified: false
+		}
 	})
-	if (!user) {
-		throw new Error(`No user with email ${email}: create it first`)
+	const account = await db.account.findFirst({
+		where: { userId: user.id, providerId: "credential" }
+	})
+	if (account) {
+		await db.account.update({
+			where: { id: account.id },
+			data: { password: hash }
+		})
+	} else {
+		await db.account.create({
+			data: {
+				userId: user.id,
+				accountId: user.id,
+				providerId: "credential",
+				password: hash
+			}
+		})
 	}
+	console.log(`  dev admin: ${email}`)
 	return user.id
 }
 
@@ -49,7 +82,8 @@ async function main() {
 	if (process.env.NODE_ENV === "production") {
 		throw new Error("Refusing to seed in production")
 	}
-	const userId = await findSeedOwner(prisma)
+	console.log("Upserting the dev admin user...")
+	const userId = await upsertSeedOwner(prisma)
 
 	console.log("Seeding lookup tables (upsert, nothing deleted)...")
 	await seedLookups(prisma)
