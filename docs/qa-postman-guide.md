@@ -251,10 +251,11 @@ Expected: `204`.
 
 ### Envelope spend
 
-`spentAmount` comes from the expense server (`GET /balance/envelopes/:year/:month`, Postman: *Expenses Server → Balance → Get Envelope Balance*). It needs `EXPENSE_API_URL`, `EXPENSE_API_KEY` and `EXPENSE_API_USER_ID` in this server's `.env`. The external `id` must equal our category `id`, and the external amounts are in cents (this API returns currency units).
+`spentAmount` comes from the expense server (`GET /balance/envelopes/:year/:month`, Postman: *Expenses Server → Balance → Get Envelope Balance*). It needs `EXPENSE_API_URL` and `EXPENSE_API_KEY` in this server's `.env`, and the signed-in user needs an `external_user_id`. Set it in Postman with *Admin Users → Update* (`PATCH /admin/users/:id`, header `x-admin-api-key: {{adminApiKey}}`, body `{ "externalUserId": "<id known to the expense server>" }`); send `{ "externalUserId": null }` to clear it. The external `id` must equal our category `id`, and the external amounts are in cents (this API returns currency units).
 
 | Scenario | Expected |
 |---|---|
+| As a user with no `external_user_id` and at least one envelope in the period (create one first, otherwise the list is `[]` and nothing is checked), `GET /budget-envelopes?budgetPeriodId=...` | `200`, `spentAmount: null` and `spendUpdatedAt: null` on every envelope; the expense server is not called |
 | `GET /budget-envelopes?budgetPeriodId=...` with the expense server up | every envelope has `spentAmount` (number, never negative) and `spendUpdatedAt`; a category missing from the external response gives `0` |
 | Repeat the same request within 60 s (current or future period) | same `spendUpdatedAt`, no new external call. Past periods are cached for good |
 | Stop the expense server, then list | still `200`; `spentAmount: null` and `spendUpdatedAt: null`; `allocatedAmount` unchanged |

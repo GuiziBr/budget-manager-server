@@ -13,7 +13,6 @@ Object.assign(process.env, {
 	DATABASE_URL: TEST_DATABASE_URL,
 	EXPENSE_API_URL: "http://localhost:4000",
 	EXPENSE_API_KEY: "test",
-	EXPENSE_API_USER_ID: randomUUID(),
 	BETTER_AUTH_SECRET: "s".repeat(40),
 	BETTER_AUTH_URL: ORIGIN,
 	FRONTEND_ORIGIN: ORIGIN,

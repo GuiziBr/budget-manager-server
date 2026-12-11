@@ -21,7 +21,6 @@ services:
       - DATABASE_URL=postgresql://admin:admin@db:5432/budget-manager?schema=public
       - EXPENSE_API_URL=${EXPENSE_API_URL}
       - EXPENSE_API_KEY=${EXPENSE_API_KEY}
-      - EXPENSE_API_USER_ID=${EXPENSE_API_USER_ID}
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET}
       - BETTER_AUTH_URL=${BETTER_AUTH_URL}
       - FRONTEND_ORIGIN=${FRONTEND_ORIGIN}

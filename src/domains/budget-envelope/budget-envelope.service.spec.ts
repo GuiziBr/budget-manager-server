@@ -13,6 +13,7 @@ import { BudgetEnvelopeService } from "./budget-envelope.service"
 import type { BudgetEnvelope } from "./entities/budget-envelope.entity"
 import type { BudgetEnvelopeRepository } from "./repositories/budget-envelope.repository"
 import type { EnvelopeSpendRepository } from "./repositories/envelope-spend.repository"
+import type { EnvelopeSpendUserRepository } from "./repositories/envelope-spend-user.repository"
 
 const userId = "user-1"
 const otherUserId = "user-2"
@@ -85,6 +86,11 @@ const mockSpendRepository: EnvelopeSpendRepository = {
 	findByMonth: vi.fn()
 }
 
+const mockSpendUserRepository: EnvelopeSpendUserRepository = {
+	findExternalUserId: vi.fn()
+}
+
+const externalUserId = "ext-user-1"
 const spentCategoryAmounts = new Map([["category-uuid", 245.18]])
 
 describe("BudgetEnvelopeService", () => {
@@ -96,13 +102,17 @@ describe("BudgetEnvelopeService", () => {
 			mockRepository,
 			mockBudgetPeriodService,
 			mockCategoryService,
-			mockSpendRepository
+			mockSpendRepository,
+			mockSpendUserRepository
 		)
 		vi.mocked(mockBudgetPeriodService.findById).mockResolvedValue(
 			mockBudgetPeriod
 		)
 		vi.mocked(mockSpendRepository.findByMonth).mockResolvedValue(
 			spentCategoryAmounts
+		)
+		vi.mocked(mockSpendUserRepository.findExternalUserId).mockResolvedValue(
+			externalUserId
 		)
 	})
 
@@ -216,6 +226,7 @@ describe("BudgetEnvelopeService", () => {
 			expect(result.map((e) => e.spentAmount)).toEqual([245.18, 0])
 			expect(mockSpendRepository.findByMonth).toHaveBeenCalledTimes(1)
 			expect(mockSpendRepository.findByMonth).toHaveBeenCalledWith(
+				externalUserId,
 				currentYear,
 				currentMonth
 			)
@@ -237,7 +248,11 @@ describe("BudgetEnvelopeService", () => {
 			])
 			await service.findAll(userId)
 			expect(mockSpendRepository.findByMonth).toHaveBeenCalledTimes(2)
-			expect(mockSpendRepository.findByMonth).toHaveBeenCalledWith(2020, 1)
+			expect(mockSpendRepository.findByMonth).toHaveBeenCalledWith(
+				externalUserId,
+				2020,
+				1
+			)
 		})
 
 		it("should return null spend and keep the allocation when the API fails", async () => {
@@ -317,7 +332,53 @@ describe("BudgetEnvelopeService", () => {
 			const [result] = await service.findAll(userId, "period-future-uuid")
 			expect(result.spentAmount).toBe(245.18)
 			expect(mockSpendRepository.findByMonth).toHaveBeenCalledWith(
+				externalUserId,
 				currentYear + 1,
+				currentMonth
+			)
+		})
+
+		it("should return null spend without calling the API when the user has no external id", async () => {
+			vi.mocked(mockSpendUserRepository.findExternalUserId).mockResolvedValue(
+				null
+			)
+			vi.mocked(mockRepository.findAll).mockResolvedValue([mockEnvelope])
+			const [result] = await service.findAll(userId, "period-uuid")
+			expect(result.spentAmount).toBeNull()
+			expect(result.spendUpdatedAt).toBeNull()
+			expect(result.allocatedAmount).toBe(500)
+			expect(mockSpendRepository.findByMonth).not.toHaveBeenCalled()
+		})
+
+		it("should return null spend when the external id lookup fails", async () => {
+			vi.mocked(mockSpendUserRepository.findExternalUserId).mockRejectedValue(
+				new Error("DB down")
+			)
+			vi.mocked(mockRepository.findAll).mockResolvedValue([mockEnvelope])
+			const [result] = await service.findAll(userId, "period-uuid")
+			expect(result.spentAmount).toBeNull()
+			expect(mockSpendRepository.findByMonth).not.toHaveBeenCalled()
+		})
+
+		it("should look up the external id of the requesting user", async () => {
+			vi.mocked(mockRepository.findAll).mockResolvedValue([mockEnvelope])
+			await service.findAll(userId, "period-uuid")
+			expect(mockSpendUserRepository.findExternalUserId).toHaveBeenCalledWith(
+				userId
+			)
+		})
+
+		it("should not reuse cached spend after the external id changes", async () => {
+			vi.mocked(mockRepository.findAll).mockResolvedValue([mockEnvelope])
+			await service.findAll(userId, "period-uuid")
+			vi.mocked(mockSpendUserRepository.findExternalUserId).mockResolvedValue(
+				"ext-user-2"
+			)
+			await service.findAll(userId, "period-uuid")
+			expect(mockSpendRepository.findByMonth).toHaveBeenCalledTimes(2)
+			expect(mockSpendRepository.findByMonth).toHaveBeenLastCalledWith(
+				"ext-user-2",
+				currentYear,
 				currentMonth
 			)
 		})

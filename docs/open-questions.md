@@ -120,9 +120,9 @@ Undecided business rules, functional constraints, and implementation choices tha
 
 ## OQ-011 — How does the external spend API map to individual users? ✅ Resolved
 
-**Decision:** A nullable `external_user_id` column on `users`, set by the owner through the admin API. A user without one gets `spentAmount: null` and `spendUpdatedAt: null`, the same degradation as OQ-007. The spend cache key includes the user (`userId + year-month`). `EXPENSE_API_USER_ID` is removed from the environment.
+**Decision:** A nullable `external_user_id` column on `users`, set by the owner through the admin API. A user without one gets `spentAmount: null` and `spendUpdatedAt: null`, the same degradation as OQ-007. The spend cache key includes the user and the mapping (`userId + externalUserId + year-month`). `EXPENSE_API_USER_ID` is removed from the environment.
 
-**Implementation (planned):** `BudgetEnvelopeService` and `ExpenseServerEnvelopeSpendRepository` take the user's `external_user_id`; env schema drops `EXPENSE_API_USER_ID`. See [authentication.md](authentication.md#44-external-spend-api-mapping).
+**Implementation (done):** `BudgetEnvelopeService` reads the user's `external_user_id` through `EnvelopeSpendUserRepository` and passes it to `ExpenseServerEnvelopeSpendRepository`; the env schema no longer has `EXPENSE_API_USER_ID`. See [authentication.md](authentication.md#44-external-spend-api-mapping).
 
 ---
 
