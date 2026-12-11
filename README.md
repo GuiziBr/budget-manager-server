@@ -74,8 +74,8 @@ Every budget and lookup endpoint requires a signed-in user, and each user sees o
 - **There is no public sign-up.** The owner creates users by calling the admin API directly (curl or Postman), never through the frontend and never through a proxy:
 
   ```bash
-  # Export the key from your .env first (curl does not read .env)
-  export ADMIN_API_KEY="$(grep '^ADMIN_API_KEY=' .env | cut -d= -f2-)"
+  # Export the key value from your .env first (curl does not read .env; copy the value without quotes)
+  export ADMIN_API_KEY='<value of ADMIN_API_KEY in .env>'
 
   curl -X POST http://localhost:3002/admin/users \
     -H "x-admin-api-key: $ADMIN_API_KEY" \

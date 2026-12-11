@@ -6,7 +6,7 @@ Every budget and lookup endpoint needs a signed-in user: without a session cooki
 
 1. **Server env:** `.env` needs `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `FRONTEND_ORIGIN` and `ADMIN_API_KEY` (see `.env.example`), plus `EXPENSE_API_URL` / `EXPENSE_API_KEY` for envelope spend.
 2. **A user to sign in as:** either
-   - run `npm run seed` (or `npm run docker:seed`) against a **disposable** database: it creates the dev admin from `SEED_USER_EMAIL` / `SEED_USER_PASSWORD` and attaches all seeded data to it, but it **deletes every user's budget periods, expenses, incomes, recurring expenses, installment groups and envelopes** before reseeding; or
+   - run `npm run seed` (or `npm run docker:seed`) against a **disposable** database (for the host command set `DATABASE_URL` to the migrated database's host-reachable address first; the template value points at the Compose-internal host `budget-manager-db`): it creates the dev admin from `SEED_USER_EMAIL` / `SEED_USER_PASSWORD` and attaches all seeded data to it, but it **deletes every user's budget periods, expenses, incomes, recurring expenses, installment groups and envelopes** before reseeding; or
    - on a database that already has data, create one with *Admin Users → Create* (`POST /admin/users`, header `x-admin-api-key: {{adminApiKey}}`) with `"role": "admin"`, so the lookup writes in Step 2 work (the default role is `user`, which gets `403` there).
 3. **Sign in:** `POST {{base_url}}/api/auth/sign-in/email` with `{ "email": "...", "password": "..." }`. Expected `200`; Postman's cookie jar stores `better-auth.session_token` and sends it on later requests. Postman sends no `Origin` header, which the server accepts. If you add one, it must equal `FRONTEND_ORIGIN`.
 4. `GET {{base_url}}/api/auth/get-session` returns the session and user (`role`, never `externalUserId`). `POST {{base_url}}/api/auth/sign-out` ends it.
@@ -17,7 +17,7 @@ The seeded user has role `admin`, so the lookup writes in Step 2 work. To test a
 
 | Request | Expected |
 |---|---|
-| Any endpoint (for example `GET /banks`) with no cookie, or after sign-out | `401` `{ "message": "Unauthorized", "statusCode": 401 }` |
+| Any budget or lookup endpoint (for example `GET /banks`) with no cookie, or after sign-out | `401` `{ "message": "Unauthorized", "statusCode": 401 }` |
 | `POST /api/auth/sign-in/email` with a wrong password or unknown email | `401` `code: "INVALID_EMAIL_OR_PASSWORD"` (same body for both) |
 | `POST /api/auth/sign-up/email` | `400` `EMAIL_PASSWORD_SIGN_UP_DISABLED` |
 | Any `/api/auth/admin/*` route, even as an admin | `404` |
