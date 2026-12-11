@@ -258,7 +258,7 @@ const res = await fetch(`${process.env.API_URL}/expenses`, {
 |---|---|---|
 | `401` | Any API route | Session missing or expired. Redirect to login, then return to the original page. Body: `{ "message": "Unauthorized", "statusCode": 401 }` |
 | `401` + `code: "INVALID_EMAIL_OR_PASSWORD"` | `sign-in/email` | Show a generic "invalid email or password". Do not say which one is wrong. For a forgotten password, tell the user to contact the owner (no self-service reset in phase 1). |
-| `403` | Lookup `POST` / `PATCH` / `DELETE` by a non-admin | Show "you don't have permission to change this". Body: `{ "message": "Forbidden resource", "error": "Forbidden", "statusCode": 403 }` |
+| `403` | Lookup `POST` / `PATCH` / `DELETE` by a non-admin | Show "you don't have permission to change this". Body: `{ "message": "Insufficient permissions", "error": "Forbidden", "statusCode": 403 }` |
 | `404` | API | Also returned for records owned by another user. Treat as "not found". |
 | `409` | Lookup `DELETE` | The lookup is still referenced and cannot be deleted (existing behaviour). |
 | `429` | Auth routes | Rate limited. Ask the user to wait. |

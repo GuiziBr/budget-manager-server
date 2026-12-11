@@ -24,9 +24,9 @@ Working checklist for implementing [authentication.md](authentication.md) ([ADR-
 
 | PR | Branch | State |
 |---|---|---|
-| 1 Foundation | `feat/auth-foundation` | Open, [#144](https://github.com/GuiziBr/budget-manager-server/pull/144) |
-| 2 Admin users API | `feat/admin-users-api` | Not started |
-| 3 Lookup admin roles | `feat/lookup-admin-roles` | Not started |
+| 1 Foundation | `feat/auth-foundation` | Merged, [#144](https://github.com/GuiziBr/budget-manager-server/pull/144) |
+| 2 Admin users API | `feat/admin-users-api` | Done, in review, [#145](https://github.com/GuiziBr/budget-manager-server/pull/145) |
+| 3 Lookup admin roles | `feat/lookup-admin-roles` | Done, in review (branched off `development`, so it does not include #145) |
 | 4 Tenancy (`user_id`) | `feat/tenancy-user-id` | Not started |
 | 5 Per-user envelope spend | `feat/per-user-envelope-spend` | Not started |
 | 6 Seed | `feat/auth-seed` | Not started |
@@ -34,7 +34,7 @@ Working checklist for implementing [authentication.md](authentication.md) ([ADR-
 
 ---
 
-## PR 1: foundation (`feat/auth-foundation`), done, in review
+## PR 1: foundation (`feat/auth-foundation`), done, merged
 
 - [x] Add `better-auth`, `@thallesp/nestjs-better-auth`, `helmet`
 - [x] Prisma models and migration `20261210120000_add_better_auth_tables` for `users`, `sessions`, `accounts`, `verifications` (incl. admin plugin columns, nullable `external_user_id`)
@@ -44,36 +44,39 @@ Working checklist for implementing [authentication.md](authentication.md) ([ADR-
 - [x] `main.ts`: `bodyParser: false`, `helmet`, CORS from `FRONTEND_ORIGIN` with credentials
 - [x] Unit tests for guard, middleware and env rules
 - [x] Verified with curl: 401 without cookie, sign-up 400, admin route 404, bad-origin POST 403, wrong sign-in 401
-- [ ] **Not verified (cover in PR 2 e2e):** successful sign-in and cookie flags (`HttpOnly`, `SameSite=Lax`, `__Secure-` prefix over HTTPS), `get-session`, authenticated request returns 200, same-origin POST passes the origin guard, non-JSON body gives 415, sign-out, sign-in rate limit, and that a real `admin` session cannot reach Better Auth admin routes
+- [x] **Covered by the PR 2 e2e (except the HTTPS cookie prefix):** successful sign-in and cookie flags (`HttpOnly`, `SameSite=Lax`, `__Secure-` prefix over HTTPS), `get-session`, authenticated request returns 200, same-origin POST passes the origin guard, non-JSON body gives 415, sign-out, sign-in rate limit, and that a real `admin` session cannot reach Better Auth admin routes
 - [ ] Follow-up for deployment: the sign-in rate limit keys on the TCP peer address (`client-ip.middleware.ts`, so a spoofed `x-forwarded-for` has no effect). Behind the Next.js proxy every client shares the proxy's bucket; add a trusted-proxy setup (resolve the real client IP from the proxy's header, listing only that proxy) once the proxy exists
 
-## PR 2: owner user management API (`feat/admin-users-api`)
+## PR 2: owner user management API (`feat/admin-users-api`), done, in review
 
 Goal: the owner creates and manages users with `x-admin-api-key`; no user session can reach these routes. Spec: [section 3.1](authentication.md#31-user-management-admin-api).
 
-- [ ] `AdminApiKeyGuard`: constant-time compare (`crypto.timingSafeEqual`, equal-length buffers) of `x-admin-api-key` against `ADMIN_API_KEY`; `401` on missing or wrong key
-- [ ] `AdminUsersController` at `/admin/users`, marked `@AllowAnonymous()` and guarded by `AdminApiKeyGuard`
-  - [ ] `POST /admin/users` body `{ name, email, password, role?, externalUserId? }` gives `201` user, `400`, `401`, `409` (email exists). Uses `auth.api.createUser` with no headers (skips the permission check). Creates a credential account, no session. Email stored lower-cased
-  - [ ] `GET /admin/users` gives `User[]` with `id, name, email, role, externalUserId, createdAt`; no password hashes
-  - [ ] `PATCH /admin/users/:id` updates `name`, `role` and/or `externalUserId` (at least one) through `(await auth.$context).internalAdapter.updateUser`; `404` when missing
-  - [ ] `PATCH /admin/users/:id/password` body `{ password }` gives `204`: `ctx.password.hash`, `internalAdapter.updatePassword` (create the credential account if missing), then `internalAdapter.deleteSessions(id)`
-  - [ ] No delete or ban endpoint (out of scope, OQ-014)
-- [ ] Do **not** use the plugin's `setRole` / `setUserPassword` (they need an admin session)
-- [ ] Zod DTOs with `ZodValidationPipe`; password minimum 8 characters; errors follow [APIs/api-reference.md](APIs/api-reference.md#error-responses)
-- [ ] Log every call (action and target user id, never the password or the key); stricter rate limit on `/admin/*`
-- [ ] Unit specs for service, controller and guard (`vi.fn()` style)
-- [ ] E2E (real Nest app and database), covering the PR 1 "not verified" list: create user then sign in, cookie flags, `get-session`, authenticated 200, same-origin POST, 415 on non-JSON, sign-out, `externalUserId` absent from sign-in and session responses, sign-up still 400, `/api/auth/admin/*` 404 and unreachable with an `admin` session, `/admin/*` 401 without key and with a user session
-- [ ] Confirm the spec's "not yet validated" items (`disableSignUp` with `createUser`, `auth.$context`, custom access control, `returned: false`) and update the Validation section of [authentication.md](authentication.md)
+- [x] `AdminApiKeyGuard`: constant-time compare (`crypto.timingSafeEqual`, equal-length buffers) of `x-admin-api-key` against `ADMIN_API_KEY`; `401` on missing or wrong key
+- [x] `AdminUsersController` at `/admin/users`, marked `@AllowAnonymous()` and guarded by `AdminApiKeyGuard`
+  - [x] `POST /admin/users` body `{ name, email, password, role?, externalUserId? }` gives `201` user, `400`, `401`, `409` (email exists). Uses `auth.api.createUser` with no headers (skips the permission check). Creates a credential account, no session. Email stored lower-cased
+  - [x] `GET /admin/users` gives `User[]` with `id, name, email, role, externalUserId, createdAt`; no password hashes
+  - [x] `PATCH /admin/users/:id` updates `name`, `role` and/or `externalUserId` (at least one) through `(await auth.$context).internalAdapter.updateUser`; `404` when missing
+  - [x] `PATCH /admin/users/:id/password` body `{ password }` gives `204`: `ctx.password.hash`, `internalAdapter.updatePassword` (create the credential account if missing), then `internalAdapter.deleteUserSessions(id)`
+  - [x] No delete or ban endpoint (out of scope, OQ-014)
+- [x] Do **not** use the plugin's `setRole` / `setUserPassword` (they need an admin session)
+- [x] Zod DTOs with `ZodValidationPipe`; password minimum 8 characters; errors follow [APIs/api-reference.md](APIs/api-reference.md#error-responses)
+- [x] Log every call (action and target user id, never the password or the key); stricter rate limit on `/admin/*` (in-memory, 20 per minute per peer, in the guard)
+- [x] Unit specs for service, controller and guard (`vi.fn()` style)
+- [x] E2E (real Nest app and database), covering the PR 1 "not verified" list: create user then sign in, cookie flags, `get-session`, authenticated 200, same-origin POST, 415 on non-JSON, sign-out, `externalUserId` absent from sign-in and session responses, sign-up still 400, `/api/auth/admin/*` 404 and unreachable with an `admin` session, `/admin/*` 401 without key and with a user session
+- [x] Confirm the spec's "not yet validated" items (`disableSignUp` with `createUser`, `auth.$context`, custom access control, `returned: false`) and update the Validation section of [authentication.md](authentication.md)
+- [ ] Not covered: `Secure` flag and `__Secure-` prefix (needs HTTPS), and the `@Roles` check (PR 3)
 
-## PR 3: admin-only lookup writes (`feat/lookup-admin-roles`)
+## PR 3: admin-only lookup writes (`feat/lookup-admin-roles`), done, in review
 
-Spec: [section 4.3](authentication.md#43-roles).
+Spec: [section 4.3](authentication.md#43-roles). Branched off `development`, so it does not contain the PR 2 e2e helpers; the e2e spec below waits for #145.
 
-- [ ] `@Roles(["admin"])` on `POST`, `PATCH`, `DELETE` of `/categories`, `/payment-types`, `/banks`, `/stores`; `GET` stays open to any signed-in user; non-admin gets `403` with `{ "message": "Forbidden resource", "error": "Forbidden", "statusCode": 403 }`
-- [ ] Confirm `@Roles` reads `users.role` from the session user (plugin `role` field)
-- [ ] Keep the delete guard unscoped by user; add a test documenting it
-- [ ] Update the four controller specs and the lookup docs (`bank.md`, `category.md`, `payment-type.md`, `store.md`): `403` "specified" becomes implemented
-- [ ] E2E: user gets 403 on lookup write and 200 on read; admin can write; delete still `409` while another user's data references the lookup (after PR 4)
+- [x] `@Roles(["admin"])` on `POST`, `PATCH`, `DELETE` of `/categories`, `/payment-types`, `/banks`, `/stores`; `GET` stays open to any signed-in user; non-admin gets `403`
+- [x] Confirm `@Roles` reads `users.role` from the session user (plugin `role` field). Verified with a real e2e run on top of #145, including a role change in the database taking effect on the next request
+- [x] The `403` body is `{ "message": "Insufficient permissions", "error": "Forbidden", "statusCode": 403 }` (the library's message), not `"Forbidden resource"` as first specified; the spec and docs were corrected
+- [x] Keep the delete guard unscoped by user (nothing was scoped; a comment in `lock-lookup.ts` records the rule)
+- [x] Update the four controller specs (they assert the `ROLES` metadata) and the lookup docs (`bank.md`, `category.md`, `payment-type.md`, `store.md`, `api-reference.md`): `403` is implemented
+- [ ] Test that documents the unscoped delete guard: needs `user_id` (PR 4), because it creates a lookup referenced by another user's data
+- [ ] E2E in the repository: user gets 403 on lookup write and 200 on read; admin can create, update and delete; foreign origin still `403`; role read from `users.role` on every request. Written and passing against #145, but it imports `test/helpers/e2e-app.ts`, which only exists after #145 merges. Add it then; the `409` while another user's data references the lookup follows in PR 4
 
 ## PR 4: tenancy, `user_id` on user-owned tables (`feat/tenancy-user-id`), largest PR
 
