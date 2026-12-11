@@ -8,6 +8,7 @@ Working checklist for implementing [authentication.md](authentication.md) ([ADR-
 - Commits: use the `/conventional-commit` skill. One atomic commit per logical change, specific files staged (never `git add .`), imperative lowercase subject up to 72 characters, no AI attribution, no `--no-verify`. Scopes in use: `auth`, `prisma`, `category`, `expense`, `seed`, `docs`.
 - PR body: use the `/pr-description` skill (Description, What I did, Notes, Usage, Checklist). Open with `gh pr create --base development`. State plainly what was and was not verified.
 - Before every push: `npm run check`, `npm run typecheck` (CI does not run it), `npm run test`, `npm run build`. Run `npm run test:e2e` when e2e files or the schema change.
+- If the PR introduces new APIs (new routes, or a new request/response contract), add them to the Postman collection "Budget Manager" (with the auth setup they need: session cookie, or `x-admin-api-key` for `/admin/*`) and tick the Postman item of that PR. A PR with no new APIs says so in its Postman item.
 - Follow [CLAUDE.md](../CLAUDE.md): DDD layers, `@/` imports across folders, Zod DTOs, soft delete, `vi.fn()` unit tests without `@nestjs/testing`. (CLAUDE.md still says Nest v10; the installed version is 12.6. PR 7 fixes it.)
 - Local database for manual checks: start a throwaway container (`docker run -d --rm --name <name> -e POSTGRES_USER=admin -e POSTGRES_PASSWORD=admin -e POSTGRES_DB=spike -p 5439:5432 postgres:16.2-alpine3.19`), point `DATABASE_URL` at it, run `npx prisma migrate deploy`, and stop it afterwards. Do not touch the `./db` volume of the compose setup.
 - Generate migration SQL without a database with `npx prisma migrate diff --from-schema <old.prisma> --to-schema prisma/schema.prisma --script` (strip the "Loaded Prisma config" line from the output). Migration folders are `YYYYMMDDHHMMSS_snake_case` and must sort after the latest one.
@@ -46,6 +47,7 @@ Working checklist for implementing [authentication.md](authentication.md) ([ADR-
 - [x] Verified with curl: 401 without cookie, sign-up 400, admin route 404, bad-origin POST 403, wrong sign-in 401
 - [x] **Covered by the PR 2 e2e (except the HTTPS cookie prefix):** successful sign-in and cookie flags (`HttpOnly`, `SameSite=Lax`, `__Secure-` prefix over HTTPS), `get-session`, authenticated request returns 200, same-origin POST passes the origin guard, non-JSON body gives 415, sign-out, sign-in rate limit, and that a real `admin` session cannot reach Better Auth admin routes
 - [ ] Follow-up for deployment: the sign-in rate limit keys on the TCP peer address (`client-ip.middleware.ts`, so a spoofed `x-forwarded-for` has no effect). Behind the Next.js proxy every client shares the proxy's bucket; add a trusted-proxy setup (resolve the real client IP from the proxy's header, listing only that proxy) once the proxy exists
+- [x] Postman "Budget Manager": add the new APIs: `POST /api/auth/sign-in/email`, `GET /api/auth/get-session`, `POST /api/auth/sign-out` (added later in the "Auth" collection, which also has change-password and the disabled sign-up check)
 
 ## PR 2: owner user management API (`feat/admin-users-api`), done, merged
 
@@ -65,6 +67,7 @@ Goal: the owner creates and manages users with `x-admin-api-key`; no user sessio
 - [x] E2E (real Nest app and database), covering the PR 1 "not verified" list: create user then sign in, cookie flags, `get-session`, authenticated 200, same-origin POST, 415 on non-JSON, sign-out, `externalUserId` absent from sign-in and session responses, sign-up still 400, `/api/auth/admin/*` 404 and unreachable with an `admin` session, `/admin/*` 401 without key and with a user session
 - [x] Confirm the spec's "not yet validated" items (`disableSignUp` with `createUser`, `auth.$context`, custom access control, `returned: false`) and update the Validation section of [authentication.md](authentication.md)
 - [ ] Not covered: `Secure` flag and `__Secure-` prefix (needs HTTPS). The `@Roles` check is covered in PR 3
+- [x] Postman "Budget Manager": add the `/admin/users` routes (create, list, update, set password) with the `x-admin-api-key` header (added later in the "Admin Users" collection)
 
 ## PR 3: admin-only lookup writes (`feat/lookup-admin-roles`), done, in review
 
@@ -77,6 +80,7 @@ Spec: [section 4.3](authentication.md#43-roles). PR 2 is merged, so the e2e help
 - [x] Update the four controller specs (they assert the `ROLES` metadata) and the lookup docs (`bank.md`, `category.md`, `payment-type.md`, `store.md`, `api-reference.md`): `403` is implemented
 - [x] Test that documents the unscoped delete guard: added in PR 4 (`test/tenancy.e2e-spec.ts`)
 - [x] E2E (`test/lookup-roles.e2e-spec.ts`): user gets 403 on lookup write and 200 on read; admin can create, update and delete; foreign origin still `403`; role read from `users.role` on every request. The `409` while another user's data references the lookup follows in PR 4
+- [x] Postman "Budget Manager": no new APIs (existing lookup writes now return `403` for non-admins)
 
 ## PR 4: tenancy, `user_id` on user-owned tables (`feat/tenancy-user-id`), largest PR
 
@@ -92,6 +96,7 @@ Spec: [section 4.2](authentication.md#42-tenancy-users-only-see-their-own-data).
 - [x] Cross-tenant test per domain: user B cannot read, update or delete user A's record (`test/tenancy.e2e-spec.ts`, plus the `409` unscoped lookup delete guard test that PR 3 deferred)
 - [x] Update `test/lookup-race.e2e-spec.ts`. The seed wipe needed no change; the seed scripts now set `user_id`, and `seed.ts` upserts the dev admin (pulled forward from PR 6)
 - [x] Update `database_schema.md` (remove "planned" on `user_id`)
+- [x] Postman "Budget Manager": no new APIs (existing routes are now scoped to the signed-in user)
 
 ## PR 5: per-user envelope spend (`feat/per-user-envelope-spend`)
 
@@ -102,6 +107,7 @@ Spec: [section 4.4](authentication.md#44-external-spend-api-mapping).
 - [ ] Spend cache key in `BudgetEnvelopeService` becomes `userId + externalUserId + year-month`
 - [ ] Remove `EXPENSE_API_USER_ID` from `env.ts`, `env.spec.ts`, `.env.example`, `docker-compose.yml`, `.github/workflows/ci.yml`
 - [ ] Update the spend repository spec, service spec and [APIs/budget-envelope.md](APIs/budget-envelope.md) / [APIs/expense-server-balance.md](APIs/expense-server-balance.md)
+- [ ] Postman "Budget Manager": no new APIs expected; confirm, and add the `external_user_id` case to the envelope spend requests if the collection covers them
 
 ## PR 6: seed (`feat/auth-seed`), pulled into PR 4
 
@@ -113,6 +119,7 @@ Spec: [section 4.5](authentication.md#45-seed-data).
 - [x] Lookups stay global and unchanged; transactional tables are still wiped and reseeded each run
 - [x] Verify `ts-node` (CommonJS) can import Better Auth for password hashing; if not, hash with the library's hasher through a dynamic `import()` or insert the credential account another way
 - [x] Update the "Database Seed Scripts" section of [TODO.md](TODO.md)
+- [x] Postman "Budget Manager": no new APIs (seed script only)
 
 ## PR 7: documentation and project rules (`docs/auth-implementation`)
 
@@ -127,6 +134,7 @@ Can land alongside earlier PRs as each ships. Keep it last so the docs describe 
 - [ ] `docs/APIs/*`: lookup docs say `403` is implemented; optional per-endpoint note on `404` for another user's record
 - [ ] [authentication.md](authentication.md): change the status line from "not yet implemented" to implemented and update the Validation section
 - [ ] `e2e-test-report.md`: re-run or mark as predating authentication
+- [ ] Postman "Budget Manager": the "Auth" and "Admin Users" collections and the `localhost` environment variables exist; re-check they match what shipped, and that the other collections work with a signed-in session; this overlaps the `qa-postman-guide.md` item above
 
 ## Out of scope for this repository
 
