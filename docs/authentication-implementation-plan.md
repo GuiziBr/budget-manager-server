@@ -25,8 +25,8 @@ Working checklist for implementing [authentication.md](authentication.md) ([ADR-
 | PR | Branch | State |
 |---|---|---|
 | 1 Foundation | `feat/auth-foundation` | Merged, [#144](https://github.com/GuiziBr/budget-manager-server/pull/144) |
-| 2 Admin users API | `feat/admin-users-api` | Done, in review, [#145](https://github.com/GuiziBr/budget-manager-server/pull/145) |
-| 3 Lookup admin roles | `feat/lookup-admin-roles` | Done, in review (branched off `development`, so it does not include #145) |
+| 2 Admin users API | `feat/admin-users-api` | Merged, [#145](https://github.com/GuiziBr/budget-manager-server/pull/145) |
+| 3 Lookup admin roles | `feat/lookup-admin-roles` | Done, in review, [#146](https://github.com/GuiziBr/budget-manager-server/pull/146) |
 | 4 Tenancy (`user_id`) | `feat/tenancy-user-id` | Not started |
 | 5 Per-user envelope spend | `feat/per-user-envelope-spend` | Not started |
 | 6 Seed | `feat/auth-seed` | Not started |
@@ -47,7 +47,7 @@ Working checklist for implementing [authentication.md](authentication.md) ([ADR-
 - [x] **Covered by the PR 2 e2e (except the HTTPS cookie prefix):** successful sign-in and cookie flags (`HttpOnly`, `SameSite=Lax`, `__Secure-` prefix over HTTPS), `get-session`, authenticated request returns 200, same-origin POST passes the origin guard, non-JSON body gives 415, sign-out, sign-in rate limit, and that a real `admin` session cannot reach Better Auth admin routes
 - [ ] Follow-up for deployment: the sign-in rate limit keys on the TCP peer address (`client-ip.middleware.ts`, so a spoofed `x-forwarded-for` has no effect). Behind the Next.js proxy every client shares the proxy's bucket; add a trusted-proxy setup (resolve the real client IP from the proxy's header, listing only that proxy) once the proxy exists
 
-## PR 2: owner user management API (`feat/admin-users-api`), done, in review
+## PR 2: owner user management API (`feat/admin-users-api`), done, merged
 
 Goal: the owner creates and manages users with `x-admin-api-key`; no user session can reach these routes. Spec: [section 3.1](authentication.md#31-user-management-admin-api).
 
@@ -64,11 +64,11 @@ Goal: the owner creates and manages users with `x-admin-api-key`; no user sessio
 - [x] Unit specs for service, controller and guard (`vi.fn()` style)
 - [x] E2E (real Nest app and database), covering the PR 1 "not verified" list: create user then sign in, cookie flags, `get-session`, authenticated 200, same-origin POST, 415 on non-JSON, sign-out, `externalUserId` absent from sign-in and session responses, sign-up still 400, `/api/auth/admin/*` 404 and unreachable with an `admin` session, `/admin/*` 401 without key and with a user session
 - [x] Confirm the spec's "not yet validated" items (`disableSignUp` with `createUser`, `auth.$context`, custom access control, `returned: false`) and update the Validation section of [authentication.md](authentication.md)
-- [ ] Not covered: `Secure` flag and `__Secure-` prefix (needs HTTPS), and the `@Roles` check (PR 3)
+- [ ] Not covered: `Secure` flag and `__Secure-` prefix (needs HTTPS). The `@Roles` check is covered in PR 3
 
 ## PR 3: admin-only lookup writes (`feat/lookup-admin-roles`), done, in review
 
-Spec: [section 4.3](authentication.md#43-roles). Branched off `development`, so it does not contain the PR 2 e2e helpers; the e2e spec below waits for #145.
+Spec: [section 4.3](authentication.md#43-roles). PR 2 is merged, so the e2e helpers it needs are available.
 
 - [x] `@Roles(["admin"])` on `POST`, `PATCH`, `DELETE` of `/categories`, `/payment-types`, `/banks`, `/stores`; `GET` stays open to any signed-in user; non-admin gets `403`
 - [x] Confirm `@Roles` reads `users.role` from the session user (plugin `role` field). Verified with a real e2e run on top of #145, including a role change in the database taking effect on the next request
@@ -76,7 +76,7 @@ Spec: [section 4.3](authentication.md#43-roles). Branched off `development`, so 
 - [x] Keep the delete guard unscoped by user (nothing was scoped; a comment in `lock-lookup.ts` records the rule)
 - [x] Update the four controller specs (they assert the `ROLES` metadata) and the lookup docs (`bank.md`, `category.md`, `payment-type.md`, `store.md`, `api-reference.md`): `403` is implemented
 - [ ] Test that documents the unscoped delete guard: needs `user_id` (PR 4), because it creates a lookup referenced by another user's data
-- [ ] E2E in the repository: user gets 403 on lookup write and 200 on read; admin can create, update and delete; foreign origin still `403`; role read from `users.role` on every request. Written and passing against #145, but it imports `test/helpers/e2e-app.ts`, which only exists after #145 merges. Add it then; the `409` while another user's data references the lookup follows in PR 4
+- [x] E2E (`test/lookup-roles.e2e-spec.ts`): user gets 403 on lookup write and 200 on read; admin can create, update and delete; foreign origin still `403`; role read from `users.role` on every request. The `409` while another user's data references the lookup follows in PR 4
 
 ## PR 4: tenancy, `user_id` on user-owned tables (`feat/tenancy-user-id`), largest PR
 
