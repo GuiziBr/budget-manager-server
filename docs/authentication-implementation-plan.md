@@ -25,7 +25,7 @@ Working checklist for implementing [authentication.md](authentication.md) ([ADR-
 | PR | Branch | State |
 |---|---|---|
 | 1 Foundation | `feat/auth-foundation` | Open, [#144](https://github.com/GuiziBr/budget-manager-server/pull/144) |
-| 2 Admin users API | `feat/admin-users-api` | Not started |
+| 2 Admin users API | `feat/admin-users-api` | Done, in review |
 | 3 Lookup admin roles | `feat/lookup-admin-roles` | Not started |
 | 4 Tenancy (`user_id`) | `feat/tenancy-user-id` | Not started |
 | 5 Per-user envelope spend | `feat/per-user-envelope-spend` | Not started |
@@ -44,26 +44,27 @@ Working checklist for implementing [authentication.md](authentication.md) ([ADR-
 - [x] `main.ts`: `bodyParser: false`, `helmet`, CORS from `FRONTEND_ORIGIN` with credentials
 - [x] Unit tests for guard, middleware and env rules
 - [x] Verified with curl: 401 without cookie, sign-up 400, admin route 404, bad-origin POST 403, wrong sign-in 401
-- [ ] **Not verified (cover in PR 2 e2e):** successful sign-in and cookie flags (`HttpOnly`, `SameSite=Lax`, `__Secure-` prefix over HTTPS), `get-session`, authenticated request returns 200, same-origin POST passes the origin guard, non-JSON body gives 415, sign-out, sign-in rate limit, and that a real `admin` session cannot reach Better Auth admin routes
+- [x] **Covered by the PR 2 e2e (except the HTTPS cookie prefix):** successful sign-in and cookie flags (`HttpOnly`, `SameSite=Lax`, `__Secure-` prefix over HTTPS), `get-session`, authenticated request returns 200, same-origin POST passes the origin guard, non-JSON body gives 415, sign-out, sign-in rate limit, and that a real `admin` session cannot reach Better Auth admin routes
 - [ ] Follow-up for deployment: the sign-in rate limit keys on the TCP peer address (`client-ip.middleware.ts`, so a spoofed `x-forwarded-for` has no effect). Behind the Next.js proxy every client shares the proxy's bucket; add a trusted-proxy setup (resolve the real client IP from the proxy's header, listing only that proxy) once the proxy exists
 
-## PR 2: owner user management API (`feat/admin-users-api`)
+## PR 2: owner user management API (`feat/admin-users-api`), done, in review
 
 Goal: the owner creates and manages users with `x-admin-api-key`; no user session can reach these routes. Spec: [section 3.1](authentication.md#31-user-management-admin-api).
 
-- [ ] `AdminApiKeyGuard`: constant-time compare (`crypto.timingSafeEqual`, equal-length buffers) of `x-admin-api-key` against `ADMIN_API_KEY`; `401` on missing or wrong key
-- [ ] `AdminUsersController` at `/admin/users`, marked `@AllowAnonymous()` and guarded by `AdminApiKeyGuard`
-  - [ ] `POST /admin/users` body `{ name, email, password, role?, externalUserId? }` gives `201` user, `400`, `401`, `409` (email exists). Uses `auth.api.createUser` with no headers (skips the permission check). Creates a credential account, no session. Email stored lower-cased
-  - [ ] `GET /admin/users` gives `User[]` with `id, name, email, role, externalUserId, createdAt`; no password hashes
-  - [ ] `PATCH /admin/users/:id` updates `name`, `role` and/or `externalUserId` (at least one) through `(await auth.$context).internalAdapter.updateUser`; `404` when missing
-  - [ ] `PATCH /admin/users/:id/password` body `{ password }` gives `204`: `ctx.password.hash`, `internalAdapter.updatePassword` (create the credential account if missing), then `internalAdapter.deleteSessions(id)`
-  - [ ] No delete or ban endpoint (out of scope, OQ-014)
-- [ ] Do **not** use the plugin's `setRole` / `setUserPassword` (they need an admin session)
-- [ ] Zod DTOs with `ZodValidationPipe`; password minimum 8 characters; errors follow [APIs/api-reference.md](APIs/api-reference.md#error-responses)
-- [ ] Log every call (action and target user id, never the password or the key); stricter rate limit on `/admin/*`
-- [ ] Unit specs for service, controller and guard (`vi.fn()` style)
-- [ ] E2E (real Nest app and database), covering the PR 1 "not verified" list: create user then sign in, cookie flags, `get-session`, authenticated 200, same-origin POST, 415 on non-JSON, sign-out, `externalUserId` absent from sign-in and session responses, sign-up still 400, `/api/auth/admin/*` 404 and unreachable with an `admin` session, `/admin/*` 401 without key and with a user session
-- [ ] Confirm the spec's "not yet validated" items (`disableSignUp` with `createUser`, `auth.$context`, custom access control, `returned: false`) and update the Validation section of [authentication.md](authentication.md)
+- [x] `AdminApiKeyGuard`: constant-time compare (`crypto.timingSafeEqual`, equal-length buffers) of `x-admin-api-key` against `ADMIN_API_KEY`; `401` on missing or wrong key
+- [x] `AdminUsersController` at `/admin/users`, marked `@AllowAnonymous()` and guarded by `AdminApiKeyGuard`
+  - [x] `POST /admin/users` body `{ name, email, password, role?, externalUserId? }` gives `201` user, `400`, `401`, `409` (email exists). Uses `auth.api.createUser` with no headers (skips the permission check). Creates a credential account, no session. Email stored lower-cased
+  - [x] `GET /admin/users` gives `User[]` with `id, name, email, role, externalUserId, createdAt`; no password hashes
+  - [x] `PATCH /admin/users/:id` updates `name`, `role` and/or `externalUserId` (at least one) through `(await auth.$context).internalAdapter.updateUser`; `404` when missing
+  - [x] `PATCH /admin/users/:id/password` body `{ password }` gives `204`: `ctx.password.hash`, `internalAdapter.updatePassword` (create the credential account if missing), then `internalAdapter.deleteUserSessions(id)`
+  - [x] No delete or ban endpoint (out of scope, OQ-014)
+- [x] Do **not** use the plugin's `setRole` / `setUserPassword` (they need an admin session)
+- [x] Zod DTOs with `ZodValidationPipe`; password minimum 8 characters; errors follow [APIs/api-reference.md](APIs/api-reference.md#error-responses)
+- [x] Log every call (action and target user id, never the password or the key); stricter rate limit on `/admin/*` (in-memory, 20 per minute per peer, in the guard)
+- [x] Unit specs for service, controller and guard (`vi.fn()` style)
+- [x] E2E (real Nest app and database), covering the PR 1 "not verified" list: create user then sign in, cookie flags, `get-session`, authenticated 200, same-origin POST, 415 on non-JSON, sign-out, `externalUserId` absent from sign-in and session responses, sign-up still 400, `/api/auth/admin/*` 404 and unreachable with an `admin` session, `/admin/*` 401 without key and with a user session
+- [x] Confirm the spec's "not yet validated" items (`disableSignUp` with `createUser`, `auth.$context`, custom access control, `returned: false`) and update the Validation section of [authentication.md](authentication.md)
+- [ ] Not covered: `Secure` flag and `__Secure-` prefix (needs HTTPS), and the `@Roles` check (PR 3)
 
 ## PR 3: admin-only lookup writes (`feat/lookup-admin-roles`)
 

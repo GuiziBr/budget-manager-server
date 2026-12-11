@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common"
 import { ConfigModule } from "@nestjs/config"
 import { APP_GUARD } from "@nestjs/core"
+import { AdminUsersModule } from "@/domains/admin-users/admin-users.module"
 import { BankModule } from "@/domains/bank/bank.module"
 import { BudgetEnvelopeModule } from "@/domains/budget-envelope/budget-envelope.module"
 import { BudgetPeriodModule } from "@/domains/budget-period/budget-period.module"
@@ -24,6 +25,7 @@ import { InfraModule } from "@/infra/infra.module"
 		}),
 		InfraModule,
 		BetterAuthModule,
+		AdminUsersModule,
 		CategoryModule,
 		PaymentTypeModule,
 		BankModule,

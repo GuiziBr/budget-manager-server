@@ -90,10 +90,10 @@ Because there is no sign-up page, the owner manages users by calling a small adm
 
 | Operation | How it is done |
 |---|---|
-| Create user | `auth.api.createUser(...)` from the `admin` plugin. Called server-side with no request headers, the plugin skips its permission check, so it works while public sign-up is disabled. |
+| Create user | `auth.api.createUser(...)` from the `admin` plugin. Called server-side with no request headers, the plugin skips its permission check, so it works while public sign-up is disabled. The plugin reports a duplicate email as `400`, so the service checks the email first and answers `409` (a lost race is also mapped to `409`). `externalUserId` is passed through the plugin's `data` field. |
 | Set role | `(await auth.$context).internalAdapter.updateUser(id, { role })`. The plugin's `setRole` endpoint is **not** used: it requires headers and an admin session. |
 | Set `name` / `externalUserId` | `internalAdapter.updateUser(id, { ... })`. |
-| Reset password | `ctx.password.hash(newPassword)` then `internalAdapter.updatePassword(id, hash)` (creating the credential account if missing), then `internalAdapter.deleteSessions(id)`. The plugin's `setUserPassword` endpoint is **not** used, for the same reason. |
+| Reset password | `ctx.password.hash(newPassword)` then `internalAdapter.updatePassword(id, hash)` (creating the credential account if missing), then `internalAdapter.deleteUserSessions(id)` (`deleteSessions` takes session tokens, not a user id). The plugin's `setUserPassword` endpoint is **not** used, for the same reason. |
 
 Because these run in-process behind `AdminApiKeyGuard`, no user session can authorize them, and the HTTP routes of the plugin stay blocked ([3.0](#30-sign-in-and-session-served-by-better-auth)).
 
@@ -124,7 +124,7 @@ Rules:
 - Email is the unique login identifier and is stored lower-cased.
 - The first admin is created with `"role": "admin"` in this same call. In development the seed script creates one ([section 4.5](#45-seed-data)).
 - All routes follow the standard error contract in [APIs/api-reference.md](APIs/api-reference.md#error-responses) and use the same Zod validation as other controllers.
-- Rate-limit these routes and log every call (action and target user id, never the password or the key).
+- Rate limiting is a per-caller in-memory limit inside `AdminApiKeyGuard` (20 requests per minute per TCP peer, `429` beyond that). Every call is logged (action and target user id, never the password or the key).
 
 ### Session cookie
 
@@ -357,4 +357,11 @@ Validated in a spike branch against this repository's stack: Prisma 7.10 with `@
 - Without a cookie every existing route returns `401`; with a valid session they return their normal responses. `ZodValidationPipe` bodies still validate after disabling Nest's body parser.
 - Sign-up, sign-in (including a wrong-password `401`) and `get-session` behave as documented above; the session cookie is `HttpOnly`. Sign-up was open in the spike.
 
-Not yet validated (taken from Better Auth's documentation and source, to be confirmed in implementation): `disableSignUp` together with the `admin` plugin's server-side `createUser`; `auth.$context` (`internalAdapter`, `password.hash`) for role and password changes (the plugin's `setRole` and `setUserPassword` need an admin session, so they are not used); custom access control that removes the `user` and `session` permissions from the `admin` role; the `@Roles` decorator against the plugin's `role` field; `returned: false`; `additionalFields` for `externalUserId`; the admin API controller; the `twoFactor` and passkey plugin migrations; behaviour through the Vercel proxy; the Docker dev server.
+Validated by the e2e suite of the admin users API (`test/admin-users.e2e-spec.ts`, `test/auth-session.e2e-spec.ts`, `test/auth-rate-limit.e2e-spec.ts`; real Nest app and PostgreSQL, plain HTTP):
+
+- `disableSignUp` together with the `admin` plugin's server-side `createUser`; `auth.$context` (`internalAdapter`, `password.hash`) for role, name, `externalUserId` and password changes, including revoking sessions.
+- Custom access control: `/api/auth/admin/*` returns `404` (middleware), and the `/admin/*` routes cannot be reached with any session, an `admin` one included.
+- `returned: false` and `additionalFields` for `externalUserId`: absent from sign-in and `get-session` responses.
+- Sign-in cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`; `get-session`, authenticated `200`, sign-out, same-origin POST through the origin guard, `403` for a foreign origin, `415` for a non-JSON body, and the sign-in rate limit (`429`).
+
+Not yet validated (taken from Better Auth's documentation and source, to be confirmed in implementation): the `Secure` flag and `__Secure-` cookie prefix over HTTPS; the `@Roles` decorator against the plugin's `role` field; the `twoFactor` and passkey plugin migrations; behaviour through the Vercel proxy; the Docker dev server.
