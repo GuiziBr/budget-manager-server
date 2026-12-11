@@ -42,7 +42,7 @@ Bodies, path params and query params are validated with Zod. A failure returns `
 | Status | Body |
 |---|---|
 | `401` | `{ "message": "Unauthorized", "statusCode": 401 }`: no session cookie, or an invalid or expired session. Applies to **every** endpoint. |
-| `403` | `{ "message": "Forbidden resource", "error": "Forbidden", "statusCode": 403 }`: a signed-in user without the `admin` role called a lookup `POST`, `PATCH` or `DELETE`. |
+| `403` | `{ "message": "Insufficient permissions", "error": "Forbidden", "statusCode": 403 }`: a signed-in user without the `admin` role called a lookup `POST`, `PATCH` or `DELETE`. |
 | `400` validation | `{ "message": [ <Zod issue>, ... ], "error": "Bad Request", "statusCode": 400 }` |
 | `400` business rule | `{ "message": "<text>", "error": "Bad Request", "statusCode": 400 }` |
 | `404` | `{ "message": "<Entity> with id <id> not found", "error": "Not Found", "statusCode": 404 }` |

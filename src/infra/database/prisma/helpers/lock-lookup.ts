@@ -5,6 +5,10 @@ import { Prisma } from "@prisma/client"
 // lookup's references / existence and soft-deleting or referencing it.
 // Soft delete is an UPDATE, so foreign keys cannot protect us: delete takes
 // FOR UPDATE, anything that references the lookup takes FOR SHARE.
+//
+// Lookups are shared by all users, so the reference checks behind delete must
+// stay unscoped by user: scoping them would let an admin delete a lookup that
+// another user's data still uses (authentication.md, section 4.3).
 
 const LOOKUP_TABLES = {
 	bank: "banks",

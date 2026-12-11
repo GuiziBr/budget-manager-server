@@ -258,7 +258,7 @@ const res = await fetch(`${process.env.API_URL}/expenses`, {
 |---|---|---|
 | `401` | Any API route | Session missing or expired. Redirect to login, then return to the original page. Body: `{ "message": "Unauthorized", "statusCode": 401 }` |
 | `401` + `code: "INVALID_EMAIL_OR_PASSWORD"` | `sign-in/email` | Show a generic "invalid email or password". Do not say which one is wrong. For a forgotten password, tell the user to contact the owner (no self-service reset in phase 1). |
-| `403` | Lookup `POST` / `PATCH` / `DELETE` by a non-admin | Show "you don't have permission to change this". Body: `{ "message": "Forbidden resource", "error": "Forbidden", "statusCode": 403 }` |
+| `403` | Lookup `POST` / `PATCH` / `DELETE` by a non-admin | Show "you don't have permission to change this". Body: `{ "message": "Insufficient permissions", "error": "Forbidden", "statusCode": 403 }` |
 | `404` | API | Also returned for records owned by another user. Treat as "not found". |
 | `409` | Lookup `DELETE` | The lookup is still referenced and cannot be deleted (existing behaviour). |
 | `429` | Auth routes | Rate limited. Ask the user to wait. |
@@ -362,6 +362,7 @@ Validated by the e2e suite of the admin users API (`test/admin-users.e2e-spec.ts
 - `disableSignUp` together with the `admin` plugin's server-side `createUser`; `auth.$context` (`internalAdapter`, `password.hash`) for role, name, `externalUserId` and password changes, including revoking sessions.
 - Custom access control: `/api/auth/admin/*` returns `404` (middleware), and the `/admin/*` routes cannot be reached with any session, an `admin` one included.
 - `returned: false` and `additionalFields` for `externalUserId`: absent from sign-in and `get-session` responses.
+- `@Roles(["admin"])` against the plugin's `role` field (`test/lookup-roles.e2e-spec.ts`): a plain user gets `403` on lookup writes, an admin can write, and a change to `users.role` applies on the next request. The `403` body is `{ "message": "Insufficient permissions", "error": "Forbidden", "statusCode": 403 }`.
 - Sign-in cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`; `get-session`, authenticated `200`, sign-out, same-origin POST through the origin guard, `403` for a foreign origin, `415` for a non-JSON body, and the sign-in rate limit (`429`).
 
-Not yet validated (taken from Better Auth's documentation and source, to be confirmed in implementation): the `Secure` flag and `__Secure-` cookie prefix over HTTPS; the `@Roles` decorator against the plugin's `role` field; the `twoFactor` and passkey plugin migrations; behaviour through the Vercel proxy; the Docker dev server.
+Not yet validated (taken from Better Auth's documentation and source, to be confirmed in implementation): the `Secure` flag and `__Secure-` cookie prefix over HTTPS; the `twoFactor` and passkey plugin migrations; behaviour through the Vercel proxy; the Docker dev server.

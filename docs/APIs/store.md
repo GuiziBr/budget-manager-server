@@ -2,7 +2,7 @@
 
 Base route: `/stores`. Lookup table of merchants that expenses can reference. Names are unique among active stores, ignoring case ("Supermarket" and "supermarket" are duplicates).
 
-> **Access (specified, see [../authentication.md](../authentication.md#43-roles)):** this table is shared by all users. `GET` routes need any signed-in user. `POST`, `PATCH` and `DELETE` need the `admin` role and return **`403`** to other users; every route also returns **`401`** without a session.
+> **Access (see [../authentication.md](../authentication.md#43-roles)):** this table is shared by all users. `GET` routes need any signed-in user. `POST`, `PATCH` and `DELETE` need the `admin` role and return **`403`** to other users; every route also returns **`401`** without a session.
 
 ## Resource
 

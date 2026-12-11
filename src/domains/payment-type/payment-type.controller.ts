@@ -9,6 +9,7 @@ import {
 	Patch,
 	Post
 } from "@nestjs/common"
+import { Roles } from "@thallesp/nestjs-better-auth"
 import { ZodValidationPipe } from "@/infra/pipes/zod-validation.pipe"
 import {
 	type CreatePaymentTypeDTO,
@@ -38,6 +39,7 @@ export class PaymentTypeController {
 		return this.paymentTypeService.findById(id)
 	}
 
+	@Roles(["admin"])
 	@Post()
 	create(
 		@Body(new ZodValidationPipe(createPaymentTypeSchema))
@@ -46,6 +48,7 @@ export class PaymentTypeController {
 		return this.paymentTypeService.create(dto)
 	}
 
+	@Roles(["admin"])
 	@Patch(":id")
 	update(
 		@Param("id", new ZodValidationPipe(paymentTypeParamSchema)) id: string,
@@ -55,6 +58,7 @@ export class PaymentTypeController {
 		return this.paymentTypeService.update(id, dto)
 	}
 
+	@Roles(["admin"])
 	@Delete(":id")
 	@HttpCode(HttpStatus.NO_CONTENT)
 	delete(

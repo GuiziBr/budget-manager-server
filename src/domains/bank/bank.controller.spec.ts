@@ -73,4 +73,23 @@ describe("BankController", () => {
 			expect(mockService.delete).toHaveBeenCalledWith("uuid-1")
 		})
 	})
+
+	describe("access control", () => {
+		const rolesOf = (method: keyof BankController) =>
+			Reflect.getMetadata("ROLES", BankController.prototype[method])
+
+		it.each(["create", "update", "delete"] as const)(
+			"should require the admin role on %s",
+			(method) => {
+				expect(rolesOf(method)).toEqual(["admin"])
+			}
+		)
+
+		it.each(["findAll", "findById"] as const)(
+			"should allow any signed-in user on %s",
+			(method) => {
+				expect(rolesOf(method)).toBeUndefined()
+			}
+		)
+	})
 })
