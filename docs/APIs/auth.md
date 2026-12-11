@@ -2,7 +2,7 @@
 
 Base route: `/api/auth`. Served by [Better Auth](https://github.com/better-auth/better-auth) inside this server, not by a Nest controller. The frontend should use the typed `authClient` rather than calling these by hand ([../authentication.md](../authentication.md#52-auth-client)). The contract, cookie flags and security rules are in [../authentication.md](../authentication.md#30-sign-in-and-session-served-by-better-auth).
 
-> **Access:** these routes are the only ones reachable without a session, apart from [admin-users.md](admin-users.md). These routes are handled by Better Auth before the Nest `OriginGuard`, so Better Auth's own rules apply, not the Nest API rules: it checks `Origin` against its trusted origins (`FRONTEND_ORIGIN`, `403` otherwise), and sign-in accepts `application/json` and `application/x-www-form-urlencoded`. The frontend should send JSON (the `authClient` does). The `415` for non-JSON bodies applies only to the Nest API routes.
+> **Access:** these routes are the only ones reachable without a session. They are handled by Better Auth before the Nest `OriginGuard`, so Better Auth's own rules apply, not the Nest API rules: it checks `Origin` against its trusted origins (`FRONTEND_ORIGIN`, `403` otherwise), and sign-in accepts `application/json` and `application/x-www-form-urlencoded`. The frontend should send JSON (the `authClient` does). The `415` for non-JSON bodies applies only to the Nest API routes.
 
 Auth-route errors have the shape `{ "message": string, "code": string }`, not the Nest error contract of the other APIs.
 
@@ -47,6 +47,6 @@ Body: `{ currentPassword, newPassword, revokeOtherSessions }`. The frontend send
 
 | Route | Behaviour |
 |---|---|
-| `POST /api/auth/sign-up/email` | **400** `{ code: "EMAIL_PASSWORD_SIGN_UP_DISABLED" }`. Users are created through [admin-users.md](admin-users.md). |
+| `POST /api/auth/sign-up/email` | **400** `{ code: "EMAIL_PASSWORD_SIGN_UP_DISABLED" }`. Accounts are created by the owner out of band; there is no sign-up flow. |
 | `/api/auth/admin/*` (Better Auth's plugin routes) | **404** for everyone, admins included |
 | Password reset and email verification routes | Not available in this version (need an email provider, [OQ-012](../open-questions.md)) |
