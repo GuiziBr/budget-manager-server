@@ -193,6 +193,8 @@ Better Auth's own tables (`users`, `sessions`, `accounts`, `verifications`) are 
 
 ## 5. Frontend integration
 
+A frontend-only brief (what to build, flows, error handling, acceptance checklist, without the backend internals or admin API) is in [frontend-authentication.md](frontend-authentication.md). This section stays as the contract it is based on.
+
 ### 5.1 Proxy through Next.js
 
 Keep the browser on one origin by rewriting to the API. In `next.config.ts`:
