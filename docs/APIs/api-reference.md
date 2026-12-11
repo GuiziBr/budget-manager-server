@@ -2,10 +2,12 @@
 
 One document per API (controller). All routes are served from the app root with no global prefix; the port comes from the `PORT` env var (default `3000`).
 
-> **Authentication:** every endpoint below requires a signed-in user and only returns or changes that user's own data. The contract is in [../authentication.md](../authentication.md). Users are created by the owner through the admin API documented there (`/admin/users`, `x-admin-api-key`), not by a public sign-up. Budget data is private per user. The lookup resources (`/categories`, `/payment-types`, `/banks`, `/stores`) are shared: any signed-in user can read them, but `POST`, `PATCH` and `DELETE` require the `admin` role.
+> **Authentication:** every endpoint below, except the two owner/sign-in documents [auth.md](auth.md) and [admin-users.md](admin-users.md), requires a signed-in user and only returns or changes that user's own data. The contract is in [../authentication.md](../authentication.md). Users are created by the owner through the admin API documented there (`/admin/users`, `x-admin-api-key`), not by a public sign-up. Budget data is private per user. The lookup resources (`/categories`, `/payment-types`, `/banks`, `/stores`) are shared: any signed-in user can read them, but `POST`, `PATCH` and `DELETE` require the `admin` role.
 
 | Document | Base route | Operations |
 |---|---|---|
+| [auth.md](auth.md) | `/api/auth` | sign-in, session, sign-out, change password (Better Auth, no session needed to sign in) |
+| [admin-users.md](admin-users.md) | `/admin/users` | create, list, update, set password (owner only, `x-admin-api-key`, no session) |
 | [budget-period.md](budget-period.md) | `/budget-periods` | list, get, open, delete |
 | [budget-envelope.md](budget-envelope.md) | `/budget-envelopes` | list, get, create, update, delete |
 | [expense.md](expense.md) | `/expenses` | paginated list, get, create (3 types), update, delete |

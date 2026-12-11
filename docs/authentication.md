@@ -41,6 +41,8 @@ Stack: `better-auth` (core, Prisma adapter, `admin` plugin) and `@thallesp/nestj
 
 ### 3.0 Sign-in and session (served by Better Auth)
 
+Per-route reference: [APIs/auth.md](APIs/auth.md).
+
 Mounted under `/api/auth` on the NestJS server. Browser calls must come from a [trusted origin](#6-configuration) (the `Origin` header is checked).
 
 **Public sign-up is disabled** (`emailAndPassword.disableSignUp: true`): `POST /api/auth/sign-up/email` is rejected with `400` `{ code: "EMAIL_PASSWORD_SIGN_UP_DISABLED" }`. The frontend must not offer a sign-up form. **Better Auth's own admin routes (`/api/auth/admin/*`) must not be reachable over HTTP by any user session, admins included.** By default the plugin's `admin` role may call `impersonate-user`, `set-role`, `set-user-password`, `list-users` and more, which would let a lookup-editing admin read other users' budget data or take over accounts. The project must therefore:
@@ -85,6 +87,8 @@ User shape returned to the client:
 Session shape: `{ id, userId, token, expiresAt, ipAddress, userAgent, createdAt, updatedAt }`. Session lifetime is **7 days** (Better Auth default).
 
 ### 3.1 User management (admin API)
+
+Per-route reference: [APIs/admin-users.md](APIs/admin-users.md).
 
 Because there is no sign-up page, the owner manages users by calling a small admin API directly. It is a NestJS controller in this repository that runs the operations **server-side, without any user session**:
 
