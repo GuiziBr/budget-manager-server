@@ -27,7 +27,17 @@ describe("tenancy: users only see their own budget data", () => {
 
 	const as = (cookie: string, method: string, path: string, body?: unknown) =>
 		h.call(method, path, { key: null, cookie, body })
-	const json = async (res: Response) => res.json() as Promise<any>
+	// Only the response fields these tests read
+	type ApiRow = {
+		id: string
+		description: string
+		recurringExpenseId: string
+		installment: { id: string }
+		total: number
+		data: unknown[]
+	}
+	const json = async (res: Response) => (await res.json()) as ApiRow
+	const jsonList = async (res: Response) => (await res.json()) as ApiRow[]
 
 	async function signedIn(name: string, role: "user" | "admin") {
 		const mail = email(name)
@@ -130,7 +140,7 @@ describe("tenancy: users only see their own budget data", () => {
 		ids.installmentGroup = (await json(installment)).installment.id
 
 		// The period opened with an envelope for the envelope category.
-		const envelopes = await json(
+		const envelopes = await jsonList(
 			await as(a, "GET", `/budget-envelopes?budgetPeriodId=${ids.period}`)
 		)
 		expect(envelopes.length).toBeGreaterThan(0)
@@ -223,7 +233,7 @@ describe("tenancy: users only see their own budget data", () => {
 			"/recurring-expenses",
 			"/budget-envelopes"
 		]) {
-			expect(await json(await as(b, "GET", path)), path).toEqual([])
+			expect(await jsonList(await as(b, "GET", path)), path).toEqual([])
 		}
 		const expenses = await json(await as(b, "GET", "/expenses"))
 		expect(expenses.total).toBe(0)
@@ -275,7 +285,7 @@ describe("tenancy: users only see their own budget data", () => {
 		})
 		expect(income.status).toBe(201)
 		// B sees its own row, so it was not attached to the forged owner
-		expect((await json(await as(b, "GET", "/incomes"))).length).toBe(1)
+		expect((await jsonList(await as(b, "GET", "/incomes"))).length).toBe(1)
 		const envelope = await as(b, "POST", "/budget-envelopes", {
 			budgetPeriodId: own.id,
 			categoryId,
@@ -287,7 +297,7 @@ describe("tenancy: users only see their own budget data", () => {
 
 	it("allows the same year and month for different users", async () => {
 		// user B opened the current month in the previous test
-		const periods = await json(await as(b, "GET", "/budget-periods"))
+		const periods = await jsonList(await as(b, "GET", "/budget-periods"))
 		expect(periods).toHaveLength(1)
 		expect(periods[0].id).not.toBe(ids.period)
 		const again = await as(b, "POST", "/budget-periods", { year, month })
