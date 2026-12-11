@@ -9,6 +9,7 @@ import {
 	Patch,
 	Post
 } from "@nestjs/common"
+import { Roles } from "@thallesp/nestjs-better-auth"
 import { ZodValidationPipe } from "@/infra/pipes/zod-validation.pipe"
 import { type CreateStoreDTO, createStoreSchema } from "./dtos/create-store.dto"
 import { storeParamSchema } from "./dtos/store-param.dto"
@@ -32,6 +33,7 @@ export class StoreController {
 		return this.storeService.findById(id)
 	}
 
+	@Roles(["admin"])
 	@Post()
 	create(
 		@Body(new ZodValidationPipe(createStoreSchema)) dto: CreateStoreDTO
@@ -39,6 +41,7 @@ export class StoreController {
 		return this.storeService.create(dto)
 	}
 
+	@Roles(["admin"])
 	@Patch(":id")
 	update(
 		@Param("id", new ZodValidationPipe(storeParamSchema)) id: string,
@@ -47,6 +50,7 @@ export class StoreController {
 		return this.storeService.update(id, dto)
 	}
 
+	@Roles(["admin"])
 	@Delete(":id")
 	@HttpCode(HttpStatus.NO_CONTENT)
 	delete(

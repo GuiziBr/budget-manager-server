@@ -9,6 +9,7 @@ import {
 	Patch,
 	Post
 } from "@nestjs/common"
+import { Roles } from "@thallesp/nestjs-better-auth"
 import { ZodValidationPipe } from "@/infra/pipes/zod-validation.pipe"
 import { BankService } from "./bank.service"
 import { bankParamSchema } from "./dtos/bank-param.dto"
@@ -32,6 +33,7 @@ export class BankController {
 		return this.bankService.findById(id)
 	}
 
+	@Roles(["admin"])
 	@Post()
 	create(
 		@Body(new ZodValidationPipe(createBankSchema)) dto: CreateBankDTO
@@ -39,6 +41,7 @@ export class BankController {
 		return this.bankService.create(dto)
 	}
 
+	@Roles(["admin"])
 	@Patch(":id")
 	update(
 		@Param("id", new ZodValidationPipe(bankParamSchema)) id: string,
@@ -47,6 +50,7 @@ export class BankController {
 		return this.bankService.update(id, dto)
 	}
 
+	@Roles(["admin"])
 	@Delete(":id")
 	@HttpCode(HttpStatus.NO_CONTENT)
 	delete(
