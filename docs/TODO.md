@@ -16,7 +16,7 @@ The standard error body for 400 (Zod issues and business rules), 404, 409, 422 a
 
 ### External API Contract (done)
 
-The external expense server used for budget envelope actual-spend data is documented in [APIs/expense-server-balance.md](APIs/expense-server-balance.md): endpoint, `x-api-key` auth, request, response shape and errors. How this server calls it (env vars `EXPENSE_API_URL`, `EXPENSE_API_KEY`, `EXPENSE_API_USER_ID`, 3 s timeout, caching) and what happens when it is unavailable (a failed lookup gives `spentAmount: null`, never an error; a fresh cache hit is still served) are in [APIs/budget-envelope.md](APIs/budget-envelope.md#envelope-spend) and OQ-007 in [open-questions.md](open-questions.md).
+The external expense server used for budget envelope actual-spend data is documented in [APIs/expense-server-balance.md](APIs/expense-server-balance.md): endpoint, `x-api-key` auth, request, response shape and errors. How this server calls it (env vars `EXPENSE_API_URL` and `EXPENSE_API_KEY`, the per-user `external_user_id`, 3 s timeout, caching) and what happens when it is unavailable (a failed lookup gives `spentAmount: null`, never an error; a fresh cache hit is still served) are in [APIs/budget-envelope.md](APIs/budget-envelope.md#envelope-spend) and OQ-007 in [open-questions.md](open-questions.md).
 
 ---
 
@@ -29,7 +29,7 @@ Decided and documented in [authentication.md](authentication.md) ([ADR-007](arch
 Resolved in [open-questions.md](open-questions.md): OQ-010 (lookups global, admin-only writes), OQ-011 (per-user `external_user_id`), OQ-013 (no public sign-up), OQ-014 (no user deletion or ban). Still open: OQ-015 (production URLs, needed before the first deployment). OQ-012 (email provider) is future scope.
 
 Implementation checklist (not started):
-- Better Auth tables and `admin` plugin migration; `AuthModule`, global guard, `bodyParser: false`; env vars `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `FRONTEND_ORIGIN`, `ADMIN_API_KEY`; remove `EXPENSE_API_USER_ID`; replace the hard-coded CORS origin; add `helmet`.
+- Better Auth tables and `admin` plugin migration; `AuthModule`, global guard, `bodyParser: false`; env vars `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `FRONTEND_ORIGIN`, `ADMIN_API_KEY`; replace the hard-coded CORS origin; add `helmet`.
 - Admin API (`/admin/users`: create, list, update, set password) with `AdminApiKeyGuard`, using `auth.api.createUser` and `auth.$context` (not the plugin's session-bound `setRole` / `setUserPassword`).
 - Block Better Auth's `/api/auth/admin/*` (custom access control with no `user`/`session` permissions, plus a `404` middleware); global `OriginGuard` for state-changing routes; `returned: false` on `externalUserId`.
 - `@Roles(["admin"])` on lookup writes (Category, PaymentType, Bank, Store); keep the delete guard unscoped by user.

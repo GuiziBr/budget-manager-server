@@ -22,14 +22,14 @@ Spend is not stored. It is fetched at query time from the external expense serve
 
 - `spentAmount` is converted from cents to currency units. A category missing from the response gives `0`. Future periods are computed like any other.
 - The external API is called **once per distinct period** in a response. A request filtered by `budgetPeriodId` makes one call whatever the number of envelopes.
-- **Caching** (in memory, per period): past periods are cached for good, since their figure is considered final (a snapshot fetched while the period was still open is not refreshed after it closes, so late expenses are missed until the process restarts). Current and future periods are cached for 60 seconds. `spendUpdatedAt` tells how fresh the figure is. Failures are never cached.
+- **Caching** (in memory, per user and period): past periods are cached for good, since their figure is considered final (a snapshot fetched while the period was still open is not refreshed after it closes, so late expenses are missed until the process restarts). Current and future periods are cached for 60 seconds. `spendUpdatedAt` tells how fresh the figure is. Failures are never cached.
 - **Failure:** if the call fails or times out (3 seconds), the response is still `200` with `spentAmount: null` and `spendUpdatedAt: null` for the envelopes of that period, and `allocatedAmount` unchanged. The error is logged server-side.
 - `PATCH` and `DELETE` do not call the external API. `PATCH` returns the envelope without the two spend fields.
 - The two fields are never accepted in a request body: bodies with unknown fields return `400`.
 
-Configuration: `EXPENSE_API_URL`, `EXPENSE_API_KEY` (sent as `x-api-key`) and `EXPENSE_API_USER_ID` (the user whose expenses are summed).
+Configuration: `EXPENSE_API_URL` and `EXPENSE_API_KEY` (sent as `x-api-key`).
 
-> **Planned change (multi-user, see [../authentication.md](../authentication.md#44-external-spend-api-mapping)):** `EXPENSE_API_USER_ID` is removed. Each user has an optional `external_user_id` (set through the admin API) that is sent to the expense server. A user without one gets `spentAmount: null` and `spendUpdatedAt: null`. The spend cache is keyed by user and month.
+**Per user** (see [../authentication.md](../authentication.md#44-external-spend-api-mapping)): each user has an optional `external_user_id`, set by the owner through the admin API, and that value is sent to the expense server as the user whose expenses are summed. A user without one gets `spentAmount: null` and `spendUpdatedAt: null` without any call to the expense server. The cache is keyed by user, `external_user_id` and month, so changing the mapping never reuses figures fetched for the old one.
 
 ## Past-period rule
 

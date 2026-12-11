@@ -28,8 +28,8 @@ Working checklist for implementing [authentication.md](authentication.md) ([ADR-
 | 1 Foundation | `feat/auth-foundation` | Merged, [#144](https://github.com/GuiziBr/budget-manager-server/pull/144) |
 | 2 Admin users API | `feat/admin-users-api` | Merged, [#145](https://github.com/GuiziBr/budget-manager-server/pull/145) |
 | 3 Lookup admin roles | `feat/lookup-admin-roles` | Merged, [#146](https://github.com/GuiziBr/budget-manager-server/pull/146) |
-| 4 Tenancy (`user_id`) | `feat/tenancy-user-id` | Done, in review |
-| 5 Per-user envelope spend | `feat/per-user-envelope-spend` | Not started |
+| 4 Tenancy (`user_id`) | `feat/tenancy-user-id` | Merged, [#147](https://github.com/GuiziBr/budget-manager-server/pull/147) |
+| 5 Per-user envelope spend | `feat/per-user-envelope-spend` | Done, in review |
 | 6 Seed | `feat/auth-seed` | Done inside PR 4 |
 | 7 Docs | `docs/auth-implementation` | Not started |
 
@@ -82,7 +82,7 @@ Spec: [section 4.3](authentication.md#43-roles). PR 2 is merged, so the e2e help
 - [x] E2E (`test/lookup-roles.e2e-spec.ts`): user gets 403 on lookup write and 200 on read; admin can create, update and delete; foreign origin still `403`; role read from `users.role` on every request. The `409` while another user's data references the lookup follows in PR 4
 - [x] Postman "Budget Manager": no new APIs (existing lookup writes now return `403` for non-admins)
 
-## PR 4: tenancy, `user_id` on user-owned tables (`feat/tenancy-user-id`), largest PR
+## PR 4: tenancy, `user_id` on user-owned tables (`feat/tenancy-user-id`), done, merged
 
 Spec: [section 4.2](authentication.md#42-tenancy-users-only-see-their-own-data). Consider splitting per domain if the diff is too large, keeping the migration in the first commit.
 
@@ -98,16 +98,18 @@ Spec: [section 4.2](authentication.md#42-tenancy-users-only-see-their-own-data).
 - [x] Update `database_schema.md` (remove "planned" on `user_id`)
 - [x] Postman "Budget Manager": no new APIs (existing routes are now scoped to the signed-in user)
 
-## PR 5: per-user envelope spend (`feat/per-user-envelope-spend`)
+## PR 5: per-user envelope spend (`feat/per-user-envelope-spend`), done, in review
 
 Spec: [section 4.4](authentication.md#44-external-spend-api-mapping).
 
-- [ ] `ExpenseServerEnvelopeSpendRepository.findByMonth` takes the user's `external_user_id` (read from `users` by `userId`, not from the session object) instead of env
-- [ ] No `external_user_id` gives `spentAmount: null` and `spendUpdatedAt: null`, same as when the external API is unavailable
-- [ ] Spend cache key in `BudgetEnvelopeService` becomes `userId + externalUserId + year-month`
-- [ ] Remove `EXPENSE_API_USER_ID` from `env.ts`, `env.spec.ts`, `.env.example`, `docker-compose.yml`, `.github/workflows/ci.yml`
-- [ ] Update the spend repository spec, service spec and [APIs/budget-envelope.md](APIs/budget-envelope.md) / [APIs/expense-server-balance.md](APIs/expense-server-balance.md)
-- [ ] Postman "Budget Manager": no new APIs expected; confirm, and add the `external_user_id` case to the envelope spend requests if the collection covers them
+Design: the service stays free of Prisma, so a new abstract `EnvelopeSpendUserRepository` (Prisma implementation reads `users.external_user_id` by `userId`) gives the service the mapping. The service resolves it once per request, skips the external call when it is null, and passes it to `EnvelopeSpendRepository.findByMonth(externalUserId, year, month)`.
+
+- [x] `ExpenseServerEnvelopeSpendRepository.findByMonth` takes the user's `external_user_id` (read from `users` by `userId`, not from the session object) instead of env
+- [x] No `external_user_id` gives `spentAmount: null` and `spendUpdatedAt: null`, same as when the external API is unavailable
+- [x] Spend cache key in `BudgetEnvelopeService` becomes `userId + externalUserId + year-month`
+- [x] Remove `EXPENSE_API_USER_ID` from `env.ts`, `env.spec.ts`, `.env.example`, `docker-compose.yml`, `.github/workflows/ci.yml`
+- [x] Update the spend repository spec, service spec and [APIs/budget-envelope.md](APIs/budget-envelope.md) / [APIs/expense-server-balance.md](APIs/expense-server-balance.md)
+- [ ] Postman "Budget Manager": no new APIs (no route changed). Not done: the collection was not inspected, so adding the no-`external_user_id` case to the envelope spend requests is still open
 
 ## PR 6: seed (`feat/auth-seed`), pulled into PR 4
 
