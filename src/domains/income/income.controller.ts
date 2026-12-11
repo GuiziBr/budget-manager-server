@@ -11,6 +11,7 @@ import {
 	Query
 } from "@nestjs/common"
 import { z } from "zod"
+import { UserId } from "@/infra/auth/user-id.decorator"
 import { ZodValidationPipe } from "@/infra/pipes/zod-validation.pipe"
 import {
 	type CreateIncomeDTO,
@@ -32,39 +33,44 @@ export class IncomeController {
 
 	@Get()
 	findAll(
+		@UserId() userId: string,
 		@Query("budgetPeriodId", new ZodValidationPipe(budgetPeriodIdQuerySchema))
 		budgetPeriodId?: string
 	): Promise<Income[]> {
-		return this.incomeService.findAll(budgetPeriodId)
+		return this.incomeService.findAll(userId, budgetPeriodId)
 	}
 
 	@Get(":id")
 	findById(
+		@UserId() userId: string,
 		@Param("id", new ZodValidationPipe(incomeParamSchema)) id: string
 	): Promise<Income> {
-		return this.incomeService.findById(id)
+		return this.incomeService.findById(userId, id)
 	}
 
 	@Post()
 	create(
+		@UserId() userId: string,
 		@Body(new ZodValidationPipe(createIncomeSchema)) dto: CreateIncomeDTO
 	): Promise<Income> {
-		return this.incomeService.create(dto)
+		return this.incomeService.create(userId, dto)
 	}
 
 	@Patch(":id")
 	update(
+		@UserId() userId: string,
 		@Param("id", new ZodValidationPipe(incomeParamSchema)) id: string,
 		@Body(new ZodValidationPipe(updateIncomeSchema)) dto: UpdateIncomeDTO
 	): Promise<Income> {
-		return this.incomeService.update(id, dto)
+		return this.incomeService.update(userId, id, dto)
 	}
 
 	@Delete(":id")
 	@HttpCode(HttpStatus.NO_CONTENT)
 	delete(
+		@UserId() userId: string,
 		@Param("id", new ZodValidationPipe(incomeParamSchema)) id: string
 	): Promise<void> {
-		return this.incomeService.delete(id)
+		return this.incomeService.delete(userId, id)
 	}
 }

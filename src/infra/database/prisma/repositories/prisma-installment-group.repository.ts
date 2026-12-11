@@ -8,6 +8,7 @@ import { DatabaseService } from "@/infra/database/database.service"
 
 type PrismaInstallmentGroupRow = {
 	id: string
+	userId: string
 	description: string
 	amountPerInstallment: { toNumber(): number }
 	totalInstallments: number
@@ -27,21 +28,24 @@ export class PrismaInstallmentGroupRepository extends InstallmentGroupRepository
 	private mapToInstallmentGroup(
 		row: PrismaInstallmentGroupRow
 	): InstallmentGroup {
+		// userId stays server-side: the API never exposes row ownership
+		const { userId: _userId, ...group } = row
 		return {
-			...row,
+			...group,
 			amountPerInstallment: row.amountPerInstallment.toNumber()
 		}
 	}
 
-	async findById(id: string): Promise<InstallmentGroup | null> {
+	async findById(userId: string, id: string): Promise<InstallmentGroup | null> {
 		const row = await this.db.installmentGroup.findFirst({
-			where: { id, deletedAt: null }
+			where: { id, userId, deletedAt: null }
 		})
 		if (!row) return null
 		return this.mapToInstallmentGroup(row)
 	}
 
 	async update(
+		userId: string,
 		id: string,
 		data: UpdateInstallmentGroupData,
 		currentYear: number,
@@ -49,7 +53,7 @@ export class PrismaInstallmentGroupRepository extends InstallmentGroupRepository
 	): Promise<InstallmentGroup> {
 		return this.db.$transaction(async (tx) => {
 			await tx.installmentGroup.update({
-				where: { id, deletedAt: null },
+				where: { id, userId, deletedAt: null },
 				data: {
 					...(data.amountPerInstallment !== undefined && {
 						amountPerInstallment: data.amountPerInstallment
@@ -60,6 +64,7 @@ export class PrismaInstallmentGroupRepository extends InstallmentGroupRepository
 			if (data.amountPerInstallment !== undefined) {
 				await tx.expense.updateMany({
 					where: {
+						userId,
 						installmentGroupId: id,
 						deletedAt: null,
 						budgetPeriod: {
@@ -74,7 +79,7 @@ export class PrismaInstallmentGroupRepository extends InstallmentGroupRepository
 			}
 
 			const updated = await tx.installmentGroup.findFirstOrThrow({
-				where: { id, deletedAt: null }
+				where: { id, userId, deletedAt: null }
 			})
 			return this.mapToInstallmentGroup(updated)
 		})

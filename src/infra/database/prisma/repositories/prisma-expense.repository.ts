@@ -36,6 +36,7 @@ const EXPENSE_INCLUDE = {
 
 type PrismaExpenseRow = {
 	id: string
+	userId: string
 	budgetPeriodId: string
 	categoryId: string
 	paymentTypeId: string
@@ -113,6 +114,8 @@ export class PrismaExpenseRepository extends ExpenseRepository {
 			installmentGroup,
 			recurringExpense,
 			budgetPeriod,
+			// userId stays server-side: the API never exposes row ownership
+			userId: _userId,
 			// replaced by the nested objects, which carry the same ids
 			categoryId: _categoryId,
 			paymentTypeId: _paymentTypeId,
@@ -143,6 +146,7 @@ export class PrismaExpenseRepository extends ExpenseRepository {
 	}
 
 	async findAll(
+		userId: string,
 		filters: ExpenseFilters
 	): Promise<{ data: Expense[]; total: number; totalAmount: number }> {
 		const {
@@ -154,6 +158,7 @@ export class PrismaExpenseRepository extends ExpenseRepository {
 		} = filters
 		const skip = (page - 1) * limit
 		const where = {
+			userId,
 			deletedAt: null,
 			...(budgetPeriodId ? { budgetPeriodId } : {})
 		}
@@ -164,6 +169,7 @@ export class PrismaExpenseRepository extends ExpenseRepository {
 					? await this.findPageOrderedCaseInsensitive(tx, {
 							sortBy,
 							sortOrder,
+							userId,
 							budgetPeriodId,
 							skip,
 							limit
@@ -212,12 +218,13 @@ export class PrismaExpenseRepository extends ExpenseRepository {
 		params: {
 			sortBy: CaseInsensitiveSort
 			sortOrder: "asc" | "desc"
+			userId: string
 			budgetPeriodId?: string
 			skip: number
 			limit: number
 		}
 	) {
-		const { sortBy, sortOrder, budgetPeriodId, skip, limit } = params
+		const { sortBy, sortOrder, userId, budgetPeriodId, skip, limit } = params
 		const { join, expression } = CASE_INSENSITIVE_SORTS[sortBy]
 		// direction comes from the validated "asc" | "desc" enum, never raw input
 		const direction = sortOrder === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`
@@ -229,13 +236,13 @@ export class PrismaExpenseRepository extends ExpenseRepository {
 			SELECT e.id
 			FROM expenses e
 			${join}
-			WHERE e.deleted_at IS NULL ${periodFilter}
+			WHERE e.user_id = ${userId}::uuid AND e.deleted_at IS NULL ${periodFilter}
 			ORDER BY ${expression} ${direction}, e.id ${direction}
 			LIMIT ${limit} OFFSET ${skip}`
 
 		const ids = idRows.map((r) => r.id)
 		const rows = await tx.expense.findMany({
-			where: { id: { in: ids } },
+			where: { id: { in: ids }, userId },
 			include: EXPENSE_INCLUDE
 		})
 		const position = new Map(ids.map((id, index) => [id, index]))
@@ -244,20 +251,20 @@ export class PrismaExpenseRepository extends ExpenseRepository {
 		)
 	}
 
-	async findById(id: string): Promise<Expense | null> {
+	async findById(userId: string, id: string): Promise<Expense | null> {
 		const row = await this.db.expense.findFirst({
-			where: { id, deletedAt: null },
+			where: { id, userId, deletedAt: null },
 			include: EXPENSE_INCLUDE
 		})
 		if (!row) return null
 		return this.mapToExpense(row)
 	}
 
-	async create(data: CreateExpenseData): Promise<Expense> {
+	async create(userId: string, data: CreateExpenseData): Promise<Expense> {
 		return this.db.$transaction(async (tx) => {
 			await lockLookupsForShare(tx, data)
 			const row = await tx.expense.create({
-				data,
+				data: { ...data, userId },
 				include: EXPENSE_INCLUDE
 			})
 			return this.mapToExpense(row)
@@ -265,16 +272,17 @@ export class PrismaExpenseRepository extends ExpenseRepository {
 	}
 
 	async createWithRecurringTemplate(
+		userId: string,
 		expenseData: CreateExpenseData,
 		recurringData: CreateRecurringTemplateData
 	): Promise<Expense> {
 		return this.db.$transaction(async (tx) => {
 			await lockLookupsForShare(tx, expenseData)
 			const recurring = await tx.recurringExpense.create({
-				data: recurringData
+				data: { ...recurringData, userId }
 			})
 			const row = await tx.expense.create({
-				data: { ...expenseData, recurringExpenseId: recurring.id },
+				data: { ...expenseData, userId, recurringExpenseId: recurring.id },
 				include: EXPENSE_INCLUDE
 			})
 
@@ -283,6 +291,7 @@ export class PrismaExpenseRepository extends ExpenseRepository {
 			const startedAt = recurringData.startedAt
 			const futurePeriods = await tx.budgetPeriod.findMany({
 				where: {
+					userId,
 					deletedAt: null,
 					id: { not: expenseData.budgetPeriodId },
 					OR: [
@@ -299,6 +308,7 @@ export class PrismaExpenseRepository extends ExpenseRepository {
 			if (futurePeriods.length > 0) {
 				await tx.expense.createMany({
 					data: futurePeriods.map((period) => ({
+						userId,
 						budgetPeriodId: period.id,
 						recurringExpenseId: recurring.id,
 						categoryId: expenseData.categoryId,
@@ -316,17 +326,20 @@ export class PrismaExpenseRepository extends ExpenseRepository {
 	}
 
 	async createInstallmentExpenses(
+		userId: string,
 		groupData: CreateInstallmentGroupData,
 		expenses: CreateInstallmentExpenseData[]
 	): Promise<Expense[]> {
 		return this.db.$transaction(async (tx) => {
 			// All installments of a group share the same lookups.
 			if (expenses[0]) await lockLookupsForShare(tx, expenses[0])
-			const group = await tx.installmentGroup.create({ data: groupData })
+			const group = await tx.installmentGroup.create({
+				data: { ...groupData, userId }
+			})
 			const rows = await Promise.all(
 				expenses.map((e) =>
 					tx.expense.create({
-						data: { ...e, installmentGroupId: group.id },
+						data: { ...e, userId, installmentGroupId: group.id },
 						include: EXPENSE_INCLUDE
 					})
 				)
@@ -335,7 +348,11 @@ export class PrismaExpenseRepository extends ExpenseRepository {
 		})
 	}
 
-	async update(id: string, data: UpdateExpenseData): Promise<Expense> {
+	async update(
+		userId: string,
+		id: string,
+		data: UpdateExpenseData
+	): Promise<Expense> {
 		return this.db.$transaction(async (tx) => {
 			await lockLookupsForShare(tx, {
 				categoryId: data.categoryId,
@@ -344,7 +361,7 @@ export class PrismaExpenseRepository extends ExpenseRepository {
 				storeId: data.storeId
 			})
 			const row = await tx.expense.update({
-				where: { id, deletedAt: null },
+				where: { id, userId, deletedAt: null },
 				data,
 				include: EXPENSE_INCLUDE
 			})
@@ -352,9 +369,9 @@ export class PrismaExpenseRepository extends ExpenseRepository {
 		})
 	}
 
-	async delete(id: string): Promise<void> {
+	async delete(userId: string, id: string): Promise<void> {
 		await this.db.expense.update({
-			where: { id, deletedAt: null },
+			where: { id, userId, deletedAt: null },
 			data: { deletedAt: new Date() }
 		})
 	}

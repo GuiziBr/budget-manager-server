@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common"
+import type { BudgetPeriod as PrismaBudgetPeriod } from "@prisma/client"
 import type { CreateBudgetPeriodDTO } from "@/domains/budget-period/dtos/create-budget-period.dto"
 import type { BudgetPeriod } from "@/domains/budget-period/entities/budget-period.entity"
 import {
@@ -14,26 +15,40 @@ export class PrismaBudgetPeriodRepository extends BudgetPeriodRepository {
 		super()
 	}
 
-	async findAll(): Promise<BudgetPeriod[]> {
-		return this.db.budgetPeriod.findMany({ where: { deletedAt: null } })
+	private mapToBudgetPeriod(record: PrismaBudgetPeriod): BudgetPeriod {
+		// userId stays server-side: the API never exposes row ownership
+		const { userId: _userId, ...period } = record
+		return period
 	}
 
-	async findById(id: string): Promise<BudgetPeriod | null> {
-		return this.db.budgetPeriod.findFirst({ where: { id, deletedAt: null } })
+	async findAll(userId: string): Promise<BudgetPeriod[]> {
+		const records = await this.db.budgetPeriod.findMany({
+			where: { userId, deletedAt: null }
+		})
+		return records.map((r) => this.mapToBudgetPeriod(r))
+	}
+
+	async findById(userId: string, id: string): Promise<BudgetPeriod | null> {
+		const record = await this.db.budgetPeriod.findFirst({
+			where: { id, userId, deletedAt: null }
+		})
+		return record ? this.mapToBudgetPeriod(record) : null
 	}
 
 	async findByYearAndMonth(
+		userId: string,
 		year: number,
 		month: number
 	): Promise<BudgetPeriod | null> {
-		return this.db.budgetPeriod.findFirst({
-			where: { year, month, deletedAt: null }
+		const record = await this.db.budgetPeriod.findFirst({
+			where: { userId, year, month, deletedAt: null }
 		})
+		return record ? this.mapToBudgetPeriod(record) : null
 	}
 
-	async hasLinkedRecords(id: string): Promise<boolean> {
+	async hasLinkedRecords(userId: string, id: string): Promise<boolean> {
 		const count = await this.db.budgetPeriod.findFirst({
-			where: { id, deletedAt: null },
+			where: { id, userId, deletedAt: null },
 			select: {
 				_count: {
 					select: {
@@ -50,16 +65,17 @@ export class PrismaBudgetPeriodRepository extends BudgetPeriodRepository {
 	}
 
 	async openPeriod(
+		userId: string,
 		dto: CreateBudgetPeriodDTO,
 		recurringRows: RecurringExpenseRow[],
 		envelopeRows: EnvelopeRow[]
 	): Promise<BudgetPeriod> {
 		return this.db.$transaction(async (tx) => {
-			const period = await tx.budgetPeriod.create({ data: dto })
+			const period = await tx.budgetPeriod.create({ data: { ...dto, userId } })
 
-			// Compute installment expense rows due in this period
+			// Compute installment expense rows due in this period, for this user only
 			const installmentGroups = await tx.installmentGroup.findMany({
-				where: { deletedAt: null },
+				where: { userId, deletedAt: null },
 				include: {
 					expenses: {
 						where: { deletedAt: null },
@@ -72,6 +88,7 @@ export class PrismaBudgetPeriodRepository extends BudgetPeriodRepository {
 			const periodEnd = new Date(Date.UTC(dto.year, dto.month, 1))
 
 			const installmentExpenseData: {
+				userId: string
 				budgetPeriodId: string
 				categoryId: string
 				paymentTypeId: string
@@ -103,12 +120,13 @@ export class PrismaBudgetPeriodRepository extends BudgetPeriodRepository {
 					if (dueDate >= periodStart && dueDate < periodEnd) {
 						// We need the category/paymentType from the first expense of the group
 						const firstExpense = await tx.expense.findFirst({
-							where: { installmentGroupId: group.id, deletedAt: null },
+							where: { userId, installmentGroupId: group.id, deletedAt: null },
 							orderBy: { installmentNumber: "asc" }
 						})
 						if (!firstExpense) continue
 
 						installmentExpenseData.push({
+							userId,
 							budgetPeriodId: period.id,
 							categoryId: firstExpense.categoryId,
 							paymentTypeId: firstExpense.paymentTypeId,
@@ -132,6 +150,7 @@ export class PrismaBudgetPeriodRepository extends BudgetPeriodRepository {
 			if (recurringRows.length > 0) {
 				await tx.expense.createMany({
 					data: recurringRows.map((r) => ({
+						userId,
 						budgetPeriodId: period.id,
 						recurringExpenseId: r.recurringExpenseId,
 						categoryId: r.categoryId,
@@ -147,6 +166,7 @@ export class PrismaBudgetPeriodRepository extends BudgetPeriodRepository {
 			if (envelopeRows.length > 0) {
 				await tx.budgetEnvelope.createMany({
 					data: envelopeRows.map((e) => ({
+						userId,
 						budgetPeriodId: period.id,
 						categoryId: e.categoryId,
 						allocatedAmount: e.allocatedAmount
@@ -154,13 +174,13 @@ export class PrismaBudgetPeriodRepository extends BudgetPeriodRepository {
 				})
 			}
 
-			return period
+			return this.mapToBudgetPeriod(period)
 		})
 	}
 
-	async delete(id: string): Promise<void> {
+	async delete(userId: string, id: string): Promise<void> {
 		await this.db.budgetPeriod.update({
-			where: { id, deletedAt: null },
+			where: { id, userId, deletedAt: null },
 			data: { deletedAt: new Date() }
 		})
 	}

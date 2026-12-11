@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, Patch } from "@nestjs/common"
+import { UserId } from "@/infra/auth/user-id.decorator"
 import { ZodValidationPipe } from "@/infra/pipes/zod-validation.pipe"
 import { installmentGroupParamSchema } from "./dtos/installment-group-param.dto"
 import {
@@ -16,17 +17,19 @@ export class InstallmentGroupController {
 
 	@Get(":id")
 	findById(
+		@UserId() userId: string,
 		@Param("id", new ZodValidationPipe(installmentGroupParamSchema)) id: string
 	): Promise<InstallmentGroup> {
-		return this.installmentGroupService.findById(id)
+		return this.installmentGroupService.findById(userId, id)
 	}
 
 	@Patch(":id")
 	update(
+		@UserId() userId: string,
 		@Param("id", new ZodValidationPipe(installmentGroupParamSchema)) id: string,
 		@Body(new ZodValidationPipe(updateInstallmentGroupSchema))
 		dto: UpdateInstallmentGroupDTO
 	): Promise<InstallmentGroup> {
-		return this.installmentGroupService.update(id, dto)
+		return this.installmentGroupService.update(userId, id, dto)
 	}
 }

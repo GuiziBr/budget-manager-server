@@ -11,6 +11,7 @@ import {
 	Query
 } from "@nestjs/common"
 import { z } from "zod"
+import { UserId } from "@/infra/auth/user-id.decorator"
 import { ZodValidationPipe } from "@/infra/pipes/zod-validation.pipe"
 import { BudgetEnvelopeService } from "./budget-envelope.service"
 import { budgetEnvelopeParamSchema } from "./dtos/budget-envelope-param.dto"
@@ -35,41 +36,46 @@ export class BudgetEnvelopeController {
 
 	@Get()
 	findAll(
+		@UserId() userId: string,
 		@Query("budgetPeriodId", new ZodValidationPipe(budgetPeriodIdQuerySchema))
 		budgetPeriodId?: string
 	): Promise<BudgetEnvelopeWithSpend[]> {
-		return this.budgetEnvelopeService.findAll(budgetPeriodId)
+		return this.budgetEnvelopeService.findAll(userId, budgetPeriodId)
 	}
 
 	@Get(":id")
 	findById(
+		@UserId() userId: string,
 		@Param("id", new ZodValidationPipe(budgetEnvelopeParamSchema)) id: string
 	): Promise<BudgetEnvelopeWithSpend> {
-		return this.budgetEnvelopeService.findById(id)
+		return this.budgetEnvelopeService.findById(userId, id)
 	}
 
 	@Post()
 	create(
+		@UserId() userId: string,
 		@Body(new ZodValidationPipe(createBudgetEnvelopeSchema))
 		dto: CreateBudgetEnvelopeDTO
 	): Promise<BudgetEnvelopeWithSpend> {
-		return this.budgetEnvelopeService.create(dto)
+		return this.budgetEnvelopeService.create(userId, dto)
 	}
 
 	@Patch(":id")
 	update(
+		@UserId() userId: string,
 		@Param("id", new ZodValidationPipe(budgetEnvelopeParamSchema)) id: string,
 		@Body(new ZodValidationPipe(updateBudgetEnvelopeSchema))
 		dto: UpdateBudgetEnvelopeDTO
 	): Promise<BudgetEnvelope> {
-		return this.budgetEnvelopeService.update(id, dto)
+		return this.budgetEnvelopeService.update(userId, id, dto)
 	}
 
 	@Delete(":id")
 	@HttpCode(HttpStatus.NO_CONTENT)
 	delete(
+		@UserId() userId: string,
 		@Param("id", new ZodValidationPipe(budgetEnvelopeParamSchema)) id: string
 	): Promise<void> {
-		return this.budgetEnvelopeService.delete(id)
+		return this.budgetEnvelopeService.delete(userId, id)
 	}
 }

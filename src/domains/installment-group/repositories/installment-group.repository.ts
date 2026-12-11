@@ -5,8 +5,12 @@ export type UpdateInstallmentGroupData = {
 }
 
 export abstract class InstallmentGroupRepository {
-	abstract findById(id: string): Promise<InstallmentGroup | null>
+	abstract findById(
+		userId: string,
+		id: string
+	): Promise<InstallmentGroup | null>
 	abstract update(
+		userId: string,
 		id: string,
 		data: UpdateInstallmentGroupData,
 		currentYear: number,

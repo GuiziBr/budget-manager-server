@@ -4,6 +4,8 @@ import type { Expense } from "./entities/expense.entity"
 import { ExpenseController } from "./expense.controller"
 import type { ExpenseService } from "./expense.service"
 
+const userId = "user-1"
+
 const mockExpense: Expense = {
 	id: "expense-uuid-1",
 	budgetPeriodId: "period-uuid-1",
@@ -52,6 +54,7 @@ describe("ExpenseController", () => {
 			}
 			vi.mocked(mockService.findAll).mockResolvedValue(response)
 			const result = await controller.findAll(
+				userId,
 				"period-uuid-1",
 				1,
 				20,
@@ -59,7 +62,7 @@ describe("ExpenseController", () => {
 				"asc"
 			)
 			expect(result).toEqual(response)
-			expect(mockService.findAll).toHaveBeenCalledWith({
+			expect(mockService.findAll).toHaveBeenCalledWith(userId, {
 				budgetPeriodId: "period-uuid-1",
 				page: 1,
 				limit: 20,
@@ -80,6 +83,7 @@ describe("ExpenseController", () => {
 				}
 				vi.mocked(mockService.findAll).mockResolvedValue(response)
 				await controller.findAll(
+					userId,
 					undefined,
 					undefined,
 					undefined,
@@ -87,6 +91,7 @@ describe("ExpenseController", () => {
 					"desc"
 				)
 				expect(mockService.findAll).toHaveBeenCalledWith(
+					userId,
 					expect.objectContaining({ sortBy, sortOrder: "desc" })
 				)
 			}
@@ -101,8 +106,8 @@ describe("ExpenseController", () => {
 				limit: 20
 			}
 			vi.mocked(mockService.findAll).mockResolvedValue(response)
-			await controller.findAll()
-			expect(mockService.findAll).toHaveBeenCalledWith({
+			await controller.findAll(userId)
+			expect(mockService.findAll).toHaveBeenCalledWith(userId, {
 				budgetPeriodId: undefined,
 				page: undefined,
 				limit: undefined,
@@ -115,9 +120,12 @@ describe("ExpenseController", () => {
 	describe("findById", () => {
 		it("should delegate to service.findById", async () => {
 			vi.mocked(mockService.findById).mockResolvedValue(mockExpense)
-			const result = await controller.findById("expense-uuid-1")
+			const result = await controller.findById(userId, "expense-uuid-1")
 			expect(result).toEqual(mockExpense)
-			expect(mockService.findById).toHaveBeenCalledWith("expense-uuid-1")
+			expect(mockService.findById).toHaveBeenCalledWith(
+				userId,
+				"expense-uuid-1"
+			)
 		})
 	})
 
@@ -132,9 +140,9 @@ describe("ExpenseController", () => {
 				amount: 150
 			}
 			vi.mocked(mockService.create).mockResolvedValue(mockExpense)
-			const result = await controller.create(dto)
+			const result = await controller.create(userId, dto)
 			expect(result).toEqual(mockExpense)
-			expect(mockService.create).toHaveBeenCalledWith(dto)
+			expect(mockService.create).toHaveBeenCalledWith(userId, dto)
 		})
 	})
 
@@ -145,17 +153,21 @@ describe("ExpenseController", () => {
 				...mockExpense,
 				...dto
 			})
-			const result = await controller.update("expense-uuid-1", dto)
+			const result = await controller.update(userId, "expense-uuid-1", dto)
 			expect(result.description).toBe("Updated groceries")
-			expect(mockService.update).toHaveBeenCalledWith("expense-uuid-1", dto)
+			expect(mockService.update).toHaveBeenCalledWith(
+				userId,
+				"expense-uuid-1",
+				dto
+			)
 		})
 	})
 
 	describe("delete", () => {
 		it("should delegate to service.delete", async () => {
 			vi.mocked(mockService.delete).mockResolvedValue(undefined)
-			await controller.delete("expense-uuid-1")
-			expect(mockService.delete).toHaveBeenCalledWith("expense-uuid-1")
+			await controller.delete(userId, "expense-uuid-1")
+			expect(mockService.delete).toHaveBeenCalledWith(userId, "expense-uuid-1")
 		})
 	})
 })

@@ -4,6 +4,8 @@ import type { InstallmentGroup } from "./entities/installment-group.entity"
 import { InstallmentGroupService } from "./installment-group.service"
 import type { InstallmentGroupRepository } from "./repositories/installment-group.repository"
 
+const userId = "user-1"
+
 const mockGroup: InstallmentGroup = {
 	id: "group-uuid-1",
 	description: "Laptop",
@@ -36,14 +38,29 @@ describe("InstallmentGroupService", () => {
 	describe("findById", () => {
 		it("should return the group when found", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(mockGroup)
-			const result = await service.findById("group-uuid-1")
+			const result = await service.findById(userId, "group-uuid-1")
 			expect(result).toEqual(mockGroup)
-			expect(mockRepository.findById).toHaveBeenCalledWith("group-uuid-1")
+			expect(mockRepository.findById).toHaveBeenCalledWith(
+				userId,
+				"group-uuid-1"
+			)
+		})
+
+		it("should throw NotFoundException when the repository returns null for another user's record", async () => {
+			vi.mocked(mockRepository.findById).mockResolvedValue(null)
+			await expect(service.findById("user-2", "group-uuid-1")).rejects.toThrow(
+				NotFoundException
+			)
+			expect(mockRepository.findById).toHaveBeenCalledWith(
+				"user-2",
+				"group-uuid-1"
+			)
+			expect(mockRepository.update).not.toHaveBeenCalled()
 		})
 
 		it("should throw NotFoundException when group does not exist", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(null)
-			await expect(service.findById("group-uuid-1")).rejects.toThrow(
+			await expect(service.findById(userId, "group-uuid-1")).rejects.toThrow(
 				NotFoundException
 			)
 		})
@@ -52,17 +69,25 @@ describe("InstallmentGroupService", () => {
 			vi.mocked(mockRepository.findById).mockRejectedValue(
 				new Error("db error")
 			)
-			await expect(service.findById("group-uuid-1")).rejects.toThrow(
+			await expect(service.findById(userId, "group-uuid-1")).rejects.toThrow(
 				InternalServerErrorException
 			)
 		})
 	})
 
 	describe("update", () => {
+		it("should not update when the group belongs to another user", async () => {
+			vi.mocked(mockRepository.findById).mockResolvedValue(null)
+			await expect(
+				service.update("user-2", "group-uuid-1", { amountPerInstallment: 250 })
+			).rejects.toThrow(NotFoundException)
+			expect(mockRepository.update).not.toHaveBeenCalled()
+		})
+
 		it("should throw NotFoundException when group does not exist", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(null)
 			await expect(
-				service.update("group-uuid-1", { amountPerInstallment: 250 })
+				service.update(userId, "group-uuid-1", { amountPerInstallment: 250 })
 			).rejects.toThrow(NotFoundException)
 		})
 
@@ -72,12 +97,13 @@ describe("InstallmentGroupService", () => {
 			const updated = { ...mockGroup, amountPerInstallment: 250 }
 			vi.mocked(mockRepository.update).mockResolvedValue(updated)
 
-			const result = await service.update("group-uuid-1", {
+			const result = await service.update(userId, "group-uuid-1", {
 				amountPerInstallment: 250
 			})
 
 			expect(result).toEqual(updated)
 			expect(mockRepository.update).toHaveBeenCalledWith(
+				userId,
 				"group-uuid-1",
 				{ amountPerInstallment: 250 },
 				2026,
@@ -89,7 +115,7 @@ describe("InstallmentGroupService", () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(mockGroup)
 			vi.mocked(mockRepository.update).mockRejectedValue(new Error("db error"))
 			await expect(
-				service.update("group-uuid-1", { amountPerInstallment: 250 })
+				service.update(userId, "group-uuid-1", { amountPerInstallment: 250 })
 			).rejects.toThrow(InternalServerErrorException)
 		})
 	})

@@ -27,21 +27,23 @@ export class RecurringExpenseService {
 		private readonly storeService: StoreService
 	) {}
 
-	async findAll(): Promise<RecurringExpense[]> {
+	async findAll(userId: string): Promise<RecurringExpense[]> {
 		this.logger.debug("Fetching all recurring expenses")
 		try {
-			return await this.recurringExpenseRepository.findAll()
+			return await this.recurringExpenseRepository.findAll(userId)
 		} catch (error) {
 			this.logger.error("Failed to fetch recurring expenses", error)
 			throw new InternalServerErrorException()
 		}
 	}
 
-	async findById(id: string): Promise<RecurringExpense> {
+	async findById(userId: string, id: string): Promise<RecurringExpense> {
 		this.logger.debug(`Fetching recurring expense with id: ${id}`)
 		try {
-			const recurringExpense =
-				await this.recurringExpenseRepository.findById(id)
+			const recurringExpense = await this.recurringExpenseRepository.findById(
+				userId,
+				id
+			)
 			if (!recurringExpense) {
 				throw new NotFoundException(`Recurring expense with id ${id} not found`)
 			}
@@ -57,6 +59,7 @@ export class RecurringExpenseService {
 	}
 
 	async findActiveForPeriod(
+		userId: string,
 		year: number,
 		month: number
 	): Promise<RecurringExpense[]> {
@@ -65,6 +68,7 @@ export class RecurringExpenseService {
 		)
 		try {
 			return await this.recurringExpenseRepository.findActiveForPeriod(
+				userId,
 				year,
 				month
 			)
@@ -77,7 +81,10 @@ export class RecurringExpenseService {
 		}
 	}
 
-	async create(dto: CreateRecurringExpenseDTO): Promise<RecurringExpense> {
+	async create(
+		userId: string,
+		dto: CreateRecurringExpenseDTO
+	): Promise<RecurringExpense> {
 		try {
 			await Promise.all([
 				this.categoryService.findById(dto.categoryId),
@@ -87,7 +94,10 @@ export class RecurringExpenseService {
 					? this.storeService.findById(dto.storeId)
 					: Promise.resolve()
 			])
-			const recurringExpense = await this.recurringExpenseRepository.create(dto)
+			const recurringExpense = await this.recurringExpenseRepository.create(
+				userId,
+				dto
+			)
 			this.logger.log(`Created recurring expense ${recurringExpense.id}`)
 			return recurringExpense
 		} catch (error) {
@@ -98,11 +108,12 @@ export class RecurringExpenseService {
 	}
 
 	async update(
+		userId: string,
 		id: string,
 		dto: UpdateRecurringExpenseDTO
 	): Promise<RecurringExpense> {
 		try {
-			await this.findById(id)
+			await this.findById(userId, id)
 			if (dto.cancelledAt) {
 				const now = new Date()
 				const firstDayOfCurrentMonth = new Date(
@@ -115,6 +126,7 @@ export class RecurringExpenseService {
 				}
 			}
 			const recurringExpense = await this.recurringExpenseRepository.update(
+				userId,
 				id,
 				dto
 			)
@@ -130,10 +142,10 @@ export class RecurringExpenseService {
 		}
 	}
 
-	async delete(id: string): Promise<void> {
+	async delete(userId: string, id: string): Promise<void> {
 		try {
-			await this.findById(id)
-			await this.recurringExpenseRepository.delete(id)
+			await this.findById(userId, id)
+			await this.recurringExpenseRepository.delete(userId, id)
 			this.logger.log(`Deleted recurring expense ${id}`)
 		} catch (error) {
 			if (error instanceof HttpException) throw error

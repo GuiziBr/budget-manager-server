@@ -12,6 +12,8 @@ import type { RecurringExpense } from "./entities/recurring-expense.entity"
 import { RecurringExpenseService } from "./recurring-expense.service"
 import type { RecurringExpenseRepository } from "./repositories/recurring-expense.repository"
 
+const userId = "user-1"
+
 const mockRecurringExpense: RecurringExpense = {
 	id: "uuid-1",
 	categoryId: "cat-uuid-1",
@@ -63,14 +65,14 @@ describe("RecurringExpenseService", () => {
 			vi.mocked(mockRepository.findAll).mockResolvedValue([
 				mockRecurringExpense
 			])
-			const result = await service.findAll()
+			const result = await service.findAll(userId)
 			expect(result).toEqual([mockRecurringExpense])
 			expect(mockRepository.findAll).toHaveBeenCalledOnce()
 		})
 
 		it("should throw InternalServerErrorException on unexpected error", async () => {
 			vi.mocked(mockRepository.findAll).mockRejectedValue(new Error("DB down"))
-			await expect(service.findAll()).rejects.toThrow(
+			await expect(service.findAll(userId)).rejects.toThrow(
 				InternalServerErrorException
 			)
 		})
@@ -79,21 +81,21 @@ describe("RecurringExpenseService", () => {
 	describe("findById", () => {
 		it("should return a recurring expense when found", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(mockRecurringExpense)
-			const result = await service.findById("uuid-1")
+			const result = await service.findById(userId, "uuid-1")
 			expect(result).toEqual(mockRecurringExpense)
-			expect(mockRepository.findById).toHaveBeenCalledWith("uuid-1")
+			expect(mockRepository.findById).toHaveBeenCalledWith(userId, "uuid-1")
 		})
 
 		it("should throw NotFoundException when not found", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(null)
-			await expect(service.findById("uuid-missing")).rejects.toThrow(
+			await expect(service.findById(userId, "uuid-missing")).rejects.toThrow(
 				NotFoundException
 			)
 		})
 
 		it("should throw InternalServerErrorException on unexpected error", async () => {
 			vi.mocked(mockRepository.findById).mockRejectedValue(new Error("DB down"))
-			await expect(service.findById("uuid-1")).rejects.toThrow(
+			await expect(service.findById(userId, "uuid-1")).rejects.toThrow(
 				InternalServerErrorException
 			)
 		})
@@ -104,14 +106,18 @@ describe("RecurringExpenseService", () => {
 			vi.mocked(mockRepository.findActiveForPeriod).mockResolvedValue([
 				mockRecurringExpense
 			])
-			const result = await service.findActiveForPeriod(2026, 4)
+			const result = await service.findActiveForPeriod(userId, 2026, 4)
 			expect(result).toEqual([mockRecurringExpense])
-			expect(mockRepository.findActiveForPeriod).toHaveBeenCalledWith(2026, 4)
+			expect(mockRepository.findActiveForPeriod).toHaveBeenCalledWith(
+				userId,
+				2026,
+				4
+			)
 		})
 
 		it("should return an empty array when no active recurring expenses exist", async () => {
 			vi.mocked(mockRepository.findActiveForPeriod).mockResolvedValue([])
-			const result = await service.findActiveForPeriod(2026, 4)
+			const result = await service.findActiveForPeriod(userId, 2026, 4)
 			expect(result).toEqual([])
 		})
 
@@ -119,9 +125,9 @@ describe("RecurringExpenseService", () => {
 			vi.mocked(mockRepository.findActiveForPeriod).mockRejectedValue(
 				new Error("DB down")
 			)
-			await expect(service.findActiveForPeriod(2026, 4)).rejects.toThrow(
-				InternalServerErrorException
-			)
+			await expect(
+				service.findActiveForPeriod(userId, 2026, 4)
+			).rejects.toThrow(InternalServerErrorException)
 		})
 	})
 
@@ -141,7 +147,7 @@ describe("RecurringExpenseService", () => {
 			vi.mocked(mockPaymentTypeService.findById).mockResolvedValue({} as never)
 			vi.mocked(mockBankService.findById).mockResolvedValue({} as never)
 			vi.mocked(mockRepository.create).mockResolvedValue(mockRecurringExpense)
-			const result = await service.create(dto)
+			const result = await service.create(userId, dto)
 			expect(result).toEqual(mockRecurringExpense)
 			expect(mockCategoryService.findById).toHaveBeenCalledWith("cat-uuid-1")
 			expect(mockPaymentTypeService.findById).toHaveBeenCalledWith("pt-uuid-1")
@@ -154,7 +160,7 @@ describe("RecurringExpenseService", () => {
 			vi.mocked(mockCategoryService.findById).mockResolvedValue({} as never)
 			vi.mocked(mockPaymentTypeService.findById).mockResolvedValue({} as never)
 			vi.mocked(mockRepository.create).mockResolvedValue(mockRecurringExpense)
-			await service.create(dtoWithoutBank)
+			await service.create(userId, dtoWithoutBank)
 			expect(mockBankService.findById).not.toHaveBeenCalled()
 		})
 
@@ -162,7 +168,9 @@ describe("RecurringExpenseService", () => {
 			vi.mocked(mockCategoryService.findById).mockRejectedValue(
 				new NotFoundException("Category not found")
 			)
-			await expect(service.create(dto)).rejects.toThrow(NotFoundException)
+			await expect(service.create(userId, dto)).rejects.toThrow(
+				NotFoundException
+			)
 			expect(mockRepository.create).not.toHaveBeenCalled()
 		})
 
@@ -171,7 +179,9 @@ describe("RecurringExpenseService", () => {
 			vi.mocked(mockPaymentTypeService.findById).mockRejectedValue(
 				new NotFoundException("PaymentType not found")
 			)
-			await expect(service.create(dto)).rejects.toThrow(NotFoundException)
+			await expect(service.create(userId, dto)).rejects.toThrow(
+				NotFoundException
+			)
 			expect(mockRepository.create).not.toHaveBeenCalled()
 		})
 
@@ -181,7 +191,9 @@ describe("RecurringExpenseService", () => {
 			vi.mocked(mockBankService.findById).mockRejectedValue(
 				new NotFoundException("Bank not found")
 			)
-			await expect(service.create(dto)).rejects.toThrow(NotFoundException)
+			await expect(service.create(userId, dto)).rejects.toThrow(
+				NotFoundException
+			)
 			expect(mockRepository.create).not.toHaveBeenCalled()
 		})
 
@@ -192,7 +204,7 @@ describe("RecurringExpenseService", () => {
 			vi.mocked(mockBankService.findById).mockResolvedValue({} as never)
 			vi.mocked(mockStoreService.findById).mockResolvedValue({} as never)
 			vi.mocked(mockRepository.create).mockResolvedValue(mockRecurringExpense)
-			await service.create(dtoWithStore)
+			await service.create(userId, dtoWithStore)
 			expect(mockStoreService.findById).toHaveBeenCalledWith("store-uuid-1")
 		})
 
@@ -204,7 +216,7 @@ describe("RecurringExpenseService", () => {
 			vi.mocked(mockStoreService.findById).mockRejectedValue(
 				new NotFoundException("Store not found")
 			)
-			await expect(service.create(dtoWithStore)).rejects.toThrow(
+			await expect(service.create(userId, dtoWithStore)).rejects.toThrow(
 				NotFoundException
 			)
 			expect(mockRepository.create).not.toHaveBeenCalled()
@@ -215,7 +227,7 @@ describe("RecurringExpenseService", () => {
 			vi.mocked(mockPaymentTypeService.findById).mockResolvedValue({} as never)
 			vi.mocked(mockBankService.findById).mockResolvedValue({} as never)
 			vi.mocked(mockRepository.create).mockRejectedValue(new Error("DB down"))
-			await expect(service.create(dto)).rejects.toThrow(
+			await expect(service.create(userId, dto)).rejects.toThrow(
 				InternalServerErrorException
 			)
 		})
@@ -227,10 +239,10 @@ describe("RecurringExpenseService", () => {
 			const updated = { ...mockRecurringExpense, ...dto }
 			vi.mocked(mockRepository.findById).mockResolvedValue(mockRecurringExpense)
 			vi.mocked(mockRepository.update).mockResolvedValue(updated)
-			const result = await service.update("uuid-1", dto)
+			const result = await service.update(userId, "uuid-1", dto)
 			expect(result).toEqual(updated)
-			expect(mockRepository.findById).toHaveBeenCalledWith("uuid-1")
-			expect(mockRepository.update).toHaveBeenCalledWith("uuid-1", dto)
+			expect(mockRepository.findById).toHaveBeenCalledWith(userId, "uuid-1")
+			expect(mockRepository.update).toHaveBeenCalledWith(userId, "uuid-1", dto)
 		})
 
 		it("should accept a valid cancelledAt (current month or later)", async () => {
@@ -242,7 +254,7 @@ describe("RecurringExpenseService", () => {
 			const updated = { ...mockRecurringExpense, cancelledAt }
 			vi.mocked(mockRepository.findById).mockResolvedValue(mockRecurringExpense)
 			vi.mocked(mockRepository.update).mockResolvedValue(updated)
-			const result = await service.update("uuid-1", dto)
+			const result = await service.update(userId, "uuid-1", dto)
 			expect(result).toEqual(updated)
 		})
 
@@ -254,9 +266,11 @@ describe("RecurringExpenseService", () => {
 			const updated = { ...mockRecurringExpense, cancelledAt: null }
 			vi.mocked(mockRepository.findById).mockResolvedValue(cancelled)
 			vi.mocked(mockRepository.update).mockResolvedValue(updated)
-			const result = await service.update("uuid-1", { cancelledAt: null })
+			const result = await service.update(userId, "uuid-1", {
+				cancelledAt: null
+			})
 			expect(result.cancelledAt).toBeNull()
-			expect(mockRepository.update).toHaveBeenCalledWith("uuid-1", {
+			expect(mockRepository.update).toHaveBeenCalledWith(userId, "uuid-1", {
 				cancelledAt: null
 			})
 		})
@@ -264,7 +278,7 @@ describe("RecurringExpenseService", () => {
 		it("should throw NotFoundException when reactivating a soft-deleted recurring expense", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(null)
 			await expect(
-				service.update("uuid-1", { cancelledAt: null })
+				service.update(userId, "uuid-1", { cancelledAt: null })
 			).rejects.toThrow(NotFoundException)
 			expect(mockRepository.update).not.toHaveBeenCalled()
 		})
@@ -272,7 +286,9 @@ describe("RecurringExpenseService", () => {
 		it("should throw BadRequestException when cancelledAt is in the past", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(mockRecurringExpense)
 			await expect(
-				service.update("uuid-1", { cancelledAt: new Date("2020-01-01") })
+				service.update(userId, "uuid-1", {
+					cancelledAt: new Date("2020-01-01")
+				})
 			).rejects.toThrow(BadRequestException)
 			expect(mockRepository.update).not.toHaveBeenCalled()
 		})
@@ -280,7 +296,7 @@ describe("RecurringExpenseService", () => {
 		it("should throw NotFoundException when recurring expense not found", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(null)
 			await expect(
-				service.update("uuid-missing", { description: "x" })
+				service.update(userId, "uuid-missing", { description: "x" })
 			).rejects.toThrow(NotFoundException)
 		})
 
@@ -288,7 +304,7 @@ describe("RecurringExpenseService", () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(mockRecurringExpense)
 			vi.mocked(mockRepository.update).mockRejectedValue(new Error("DB down"))
 			await expect(
-				service.update("uuid-1", { description: "x" })
+				service.update(userId, "uuid-1", { description: "x" })
 			).rejects.toThrow(InternalServerErrorException)
 		})
 	})
@@ -297,14 +313,14 @@ describe("RecurringExpenseService", () => {
 		it("should delete the recurring expense", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(mockRecurringExpense)
 			vi.mocked(mockRepository.delete).mockResolvedValue(undefined)
-			await service.delete("uuid-1")
-			expect(mockRepository.findById).toHaveBeenCalledWith("uuid-1")
-			expect(mockRepository.delete).toHaveBeenCalledWith("uuid-1")
+			await service.delete(userId, "uuid-1")
+			expect(mockRepository.findById).toHaveBeenCalledWith(userId, "uuid-1")
+			expect(mockRepository.delete).toHaveBeenCalledWith(userId, "uuid-1")
 		})
 
 		it("should throw NotFoundException when not found", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(null)
-			await expect(service.delete("uuid-missing")).rejects.toThrow(
+			await expect(service.delete(userId, "uuid-missing")).rejects.toThrow(
 				NotFoundException
 			)
 		})
@@ -312,8 +328,46 @@ describe("RecurringExpenseService", () => {
 		it("should throw InternalServerErrorException on unexpected error", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(mockRecurringExpense)
 			vi.mocked(mockRepository.delete).mockRejectedValue(new Error("DB down"))
-			await expect(service.delete("uuid-1")).rejects.toThrow(
+			await expect(service.delete(userId, "uuid-1")).rejects.toThrow(
 				InternalServerErrorException
+			)
+		})
+	})
+
+	describe("tenancy", () => {
+		it("should scope every lookup to the given userId", async () => {
+			vi.mocked(mockRepository.findById).mockResolvedValue(mockRecurringExpense)
+			await service.findById("user-2", "uuid-1")
+			expect(mockRepository.findById).toHaveBeenCalledWith("user-2", "uuid-1")
+			expect(mockRepository.findById).not.toHaveBeenCalledWith(userId, "uuid-1")
+		})
+
+		it("should throw NotFoundException when the record belongs to another user", async () => {
+			vi.mocked(mockRepository.findById).mockResolvedValue(null)
+			await expect(service.findById("user-2", "uuid-1")).rejects.toThrow(
+				NotFoundException
+			)
+		})
+
+		it("should not update or delete a record belonging to another user", async () => {
+			vi.mocked(mockRepository.findById).mockResolvedValue(null)
+			await expect(
+				service.update("user-2", "uuid-1", { description: "x" })
+			).rejects.toThrow(NotFoundException)
+			await expect(service.delete("user-2", "uuid-1")).rejects.toThrow(
+				NotFoundException
+			)
+			expect(mockRepository.update).not.toHaveBeenCalled()
+			expect(mockRepository.delete).not.toHaveBeenCalled()
+		})
+
+		it("should forward userId when listing active expenses", async () => {
+			vi.mocked(mockRepository.findActiveForPeriod).mockResolvedValue([])
+			await service.findActiveForPeriod("user-2", 2026, 4)
+			expect(mockRepository.findActiveForPeriod).toHaveBeenCalledWith(
+				"user-2",
+				2026,
+				4
 			)
 		})
 	})

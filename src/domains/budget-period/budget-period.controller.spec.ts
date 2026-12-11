@@ -3,6 +3,8 @@ import { BudgetPeriodController } from "./budget-period.controller"
 import type { BudgetPeriodService } from "./budget-period.service"
 import type { BudgetPeriod } from "./entities/budget-period.entity"
 
+const userId = "user-1"
+
 const mockBudgetPeriod: BudgetPeriod = {
 	id: "uuid-1",
 	year: 2026,
@@ -30,18 +32,18 @@ describe("BudgetPeriodController", () => {
 	describe("findAll", () => {
 		it("should delegate to service.findAll", async () => {
 			vi.mocked(mockService.findAll).mockResolvedValue([mockBudgetPeriod])
-			const result = await controller.findAll()
+			const result = await controller.findAll(userId)
 			expect(result).toEqual([mockBudgetPeriod])
-			expect(mockService.findAll).toHaveBeenCalledOnce()
+			expect(mockService.findAll).toHaveBeenCalledWith(userId)
 		})
 	})
 
 	describe("findById", () => {
 		it("should delegate to service.findById with the given id", async () => {
 			vi.mocked(mockService.findById).mockResolvedValue(mockBudgetPeriod)
-			const result = await controller.findById("uuid-1")
+			const result = await controller.findById(userId, "uuid-1")
 			expect(result).toEqual(mockBudgetPeriod)
-			expect(mockService.findById).toHaveBeenCalledWith("uuid-1")
+			expect(mockService.findById).toHaveBeenCalledWith(userId, "uuid-1")
 		})
 	})
 
@@ -49,17 +51,17 @@ describe("BudgetPeriodController", () => {
 		it("should delegate to service.create with the dto", async () => {
 			const dto = { year: 2026, month: 3 }
 			vi.mocked(mockService.create).mockResolvedValue(mockBudgetPeriod)
-			const result = await controller.create(dto)
+			const result = await controller.create(userId, dto)
 			expect(result).toEqual(mockBudgetPeriod)
-			expect(mockService.create).toHaveBeenCalledWith(dto)
+			expect(mockService.create).toHaveBeenCalledWith(userId, dto)
 		})
 	})
 
 	describe("delete", () => {
 		it("should delegate to service.delete with the given id", async () => {
 			vi.mocked(mockService.delete).mockResolvedValue(undefined)
-			await controller.delete("uuid-1")
-			expect(mockService.delete).toHaveBeenCalledWith("uuid-1")
+			await controller.delete(userId, "uuid-1")
+			expect(mockService.delete).toHaveBeenCalledWith(userId, "uuid-1")
 		})
 	})
 })

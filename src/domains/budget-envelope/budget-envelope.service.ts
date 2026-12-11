@@ -40,23 +40,28 @@ export class BudgetEnvelopeService {
 		private readonly envelopeSpendRepository: EnvelopeSpendRepository
 	) {}
 
-	async findAll(budgetPeriodId?: string): Promise<BudgetEnvelopeWithSpend[]> {
+	async findAll(
+		userId: string,
+		budgetPeriodId?: string
+	): Promise<BudgetEnvelopeWithSpend[]> {
 		this.logger.debug("Fetching all budget envelopes")
 		try {
-			const envelopes =
-				await this.budgetEnvelopeRepository.findAll(budgetPeriodId)
-			return await this.withSpend(envelopes)
+			const envelopes = await this.budgetEnvelopeRepository.findAll(
+				userId,
+				budgetPeriodId
+			)
+			return await this.withSpend(userId, envelopes)
 		} catch (error) {
 			this.logger.error("Failed to fetch budget envelopes", error)
 			throw new InternalServerErrorException()
 		}
 	}
 
-	async findById(id: string): Promise<BudgetEnvelopeWithSpend> {
+	async findById(userId: string, id: string): Promise<BudgetEnvelopeWithSpend> {
 		this.logger.debug(`Fetching budget envelope with id: ${id}`)
 		try {
-			const envelope = await this.getOrFail(id)
-			const [withSpend] = await this.withSpend([envelope])
+			const envelope = await this.getOrFail(userId, id)
+			const [withSpend] = await this.withSpend(userId, [envelope])
 			return withSpend
 		} catch (error) {
 			if (error instanceof HttpException) throw error
@@ -65,10 +70,13 @@ export class BudgetEnvelopeService {
 		}
 	}
 
-	async create(dto: CreateBudgetEnvelopeDTO): Promise<BudgetEnvelopeWithSpend> {
+	async create(
+		userId: string,
+		dto: CreateBudgetEnvelopeDTO
+	): Promise<BudgetEnvelopeWithSpend> {
 		try {
 			const [period, category] = await Promise.all([
-				this.budgetPeriodService.findById(dto.budgetPeriodId),
+				this.budgetPeriodService.findById(userId, dto.budgetPeriodId),
 				this.categoryService.findById(dto.categoryId)
 			])
 			if (this.isPastPeriod(period)) {
@@ -81,9 +89,9 @@ export class BudgetEnvelopeService {
 					`Category '${category.name}' does not support budget envelopes`
 				)
 			}
-			const envelope = await this.budgetEnvelopeRepository.create(dto)
+			const envelope = await this.budgetEnvelopeRepository.create(userId, dto)
 			this.logger.log(`Created budget envelope ${envelope.id}`)
-			const [withSpend] = await this.withSpend([envelope])
+			const [withSpend] = await this.withSpend(userId, [envelope])
 			return withSpend
 		} catch (error) {
 			if (error instanceof HttpException) throw error
@@ -93,13 +101,22 @@ export class BudgetEnvelopeService {
 	}
 
 	async update(
+		userId: string,
 		id: string,
 		dto: UpdateBudgetEnvelopeDTO
 	): Promise<BudgetEnvelope> {
 		try {
-			const envelope = await this.getOrFail(id)
-			await this.assertPeriodIsNotPast(envelope.budgetPeriodId, "update")
-			const updated = await this.budgetEnvelopeRepository.update(id, dto)
+			const envelope = await this.getOrFail(userId, id)
+			await this.assertPeriodIsNotPast(
+				userId,
+				envelope.budgetPeriodId,
+				"update"
+			)
+			const updated = await this.budgetEnvelopeRepository.update(
+				userId,
+				id,
+				dto
+			)
 			this.logger.log(`Updated budget envelope ${id}`)
 			return updated
 		} catch (error) {
@@ -112,11 +129,15 @@ export class BudgetEnvelopeService {
 		}
 	}
 
-	async delete(id: string): Promise<void> {
+	async delete(userId: string, id: string): Promise<void> {
 		try {
-			const envelope = await this.getOrFail(id)
-			await this.assertPeriodIsNotPast(envelope.budgetPeriodId, "delete")
-			await this.budgetEnvelopeRepository.delete(id)
+			const envelope = await this.getOrFail(userId, id)
+			await this.assertPeriodIsNotPast(
+				userId,
+				envelope.budgetPeriodId,
+				"delete"
+			)
+			await this.budgetEnvelopeRepository.delete(userId, id)
 			this.logger.log(`Deleted budget envelope ${id}`)
 		} catch (error) {
 			if (error instanceof HttpException) throw error
@@ -128,8 +149,8 @@ export class BudgetEnvelopeService {
 		}
 	}
 
-	private async getOrFail(id: string): Promise<BudgetEnvelope> {
-		const envelope = await this.budgetEnvelopeRepository.findById(id)
+	private async getOrFail(userId: string, id: string): Promise<BudgetEnvelope> {
+		const envelope = await this.budgetEnvelopeRepository.findById(userId, id)
 		if (!envelope) {
 			throw new NotFoundException(`Budget envelope with id ${id} not found`)
 		}
@@ -147,10 +168,14 @@ export class BudgetEnvelopeService {
 	}
 
 	private async assertPeriodIsNotPast(
+		userId: string,
 		budgetPeriodId: string,
 		action: "update" | "delete"
 	): Promise<void> {
-		const period = await this.budgetPeriodService.findById(budgetPeriodId)
+		const period = await this.budgetPeriodService.findById(
+			userId,
+			budgetPeriodId
+		)
 		if (this.isPastPeriod(period)) {
 			throw new UnprocessableEntityException(
 				`Cannot ${action} a budget envelope from a past budget period`
@@ -164,13 +189,14 @@ export class BudgetEnvelopeService {
 	 * the envelope list must never fail because of an outside dependency.
 	 */
 	private async withSpend(
+		userId: string,
 		envelopes: BudgetEnvelope[]
 	): Promise<BudgetEnvelopeWithSpend[]> {
 		const periodIds = [...new Set(envelopes.map((e) => e.budgetPeriodId))]
 		const spendByPeriod = new Map<string, CachedSpend | null>()
 		await Promise.all(
 			periodIds.map(async (periodId) => {
-				spendByPeriod.set(periodId, await this.getPeriodSpend(periodId))
+				spendByPeriod.set(periodId, await this.getPeriodSpend(userId, periodId))
 			})
 		)
 
@@ -189,11 +215,16 @@ export class BudgetEnvelopeService {
 	}
 
 	private async getPeriodSpend(
+		userId: string,
 		budgetPeriodId: string
 	): Promise<CachedSpend | null> {
 		try {
-			const period = await this.budgetPeriodService.findById(budgetPeriodId)
-			const key = `${period.year}-${period.month}`
+			const period = await this.budgetPeriodService.findById(
+				userId,
+				budgetPeriodId
+			)
+			// Per user: spend is never shared across tenants through the cache
+			const key = `${userId}:${period.year}-${period.month}`
 			const cached = this.spendCache.get(key)
 			if (cached && this.isCacheFresh(cached, period)) {
 				return cached

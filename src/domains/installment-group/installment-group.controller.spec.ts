@@ -4,6 +4,8 @@ import type { InstallmentGroup } from "./entities/installment-group.entity"
 import { InstallmentGroupController } from "./installment-group.controller"
 import type { InstallmentGroupService } from "./installment-group.service"
 
+const userId = "user-1"
+
 const mockGroup: InstallmentGroup = {
 	id: "group-uuid-1",
 	description: "Laptop",
@@ -32,14 +34,14 @@ describe("InstallmentGroupController", () => {
 	describe("findById", () => {
 		it("should return the group from the service", async () => {
 			vi.mocked(mockService.findById).mockResolvedValue(mockGroup)
-			const result = await controller.findById("group-uuid-1")
+			const result = await controller.findById(userId, "group-uuid-1")
 			expect(result).toEqual(mockGroup)
-			expect(mockService.findById).toHaveBeenCalledWith("group-uuid-1")
+			expect(mockService.findById).toHaveBeenCalledWith(userId, "group-uuid-1")
 		})
 
 		it("should propagate NotFoundException from service", async () => {
 			vi.mocked(mockService.findById).mockRejectedValue(new NotFoundException())
-			await expect(controller.findById("group-uuid-1")).rejects.toThrow(
+			await expect(controller.findById(userId, "group-uuid-1")).rejects.toThrow(
 				NotFoundException
 			)
 		})
@@ -49,11 +51,11 @@ describe("InstallmentGroupController", () => {
 		it("should return the updated group from the service", async () => {
 			const updated = { ...mockGroup, amountPerInstallment: 250 }
 			vi.mocked(mockService.update).mockResolvedValue(updated)
-			const result = await controller.update("group-uuid-1", {
+			const result = await controller.update(userId, "group-uuid-1", {
 				amountPerInstallment: 250
 			})
 			expect(result).toEqual(updated)
-			expect(mockService.update).toHaveBeenCalledWith("group-uuid-1", {
+			expect(mockService.update).toHaveBeenCalledWith(userId, "group-uuid-1", {
 				amountPerInstallment: 250
 			})
 		})
@@ -61,7 +63,7 @@ describe("InstallmentGroupController", () => {
 		it("should propagate NotFoundException from service", async () => {
 			vi.mocked(mockService.update).mockRejectedValue(new NotFoundException())
 			await expect(
-				controller.update("group-uuid-1", { amountPerInstallment: 250 })
+				controller.update(userId, "group-uuid-1", { amountPerInstallment: 250 })
 			).rejects.toThrow(NotFoundException)
 		})
 	})

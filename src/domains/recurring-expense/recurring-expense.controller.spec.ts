@@ -3,6 +3,8 @@ import type { RecurringExpense } from "./entities/recurring-expense.entity"
 import { RecurringExpenseController } from "./recurring-expense.controller"
 import type { RecurringExpenseService } from "./recurring-expense.service"
 
+const userId = "user-1"
+
 const mockRecurringExpense: RecurringExpense = {
 	id: "uuid-1",
 	categoryId: "cat-uuid-1",
@@ -37,7 +39,7 @@ describe("RecurringExpenseController", () => {
 	describe("findAll", () => {
 		it("should delegate to service.findAll", async () => {
 			vi.mocked(mockService.findAll).mockResolvedValue([mockRecurringExpense])
-			const result = await controller.findAll()
+			const result = await controller.findAll(userId)
 			expect(result).toEqual([mockRecurringExpense])
 			expect(mockService.findAll).toHaveBeenCalledOnce()
 		})
@@ -46,9 +48,9 @@ describe("RecurringExpenseController", () => {
 	describe("findById", () => {
 		it("should delegate to service.findById with the given id", async () => {
 			vi.mocked(mockService.findById).mockResolvedValue(mockRecurringExpense)
-			const result = await controller.findById("uuid-1")
+			const result = await controller.findById(userId, "uuid-1")
 			expect(result).toEqual(mockRecurringExpense)
-			expect(mockService.findById).toHaveBeenCalledWith("uuid-1")
+			expect(mockService.findById).toHaveBeenCalledWith(userId, "uuid-1")
 		})
 	})
 
@@ -57,9 +59,9 @@ describe("RecurringExpenseController", () => {
 			const dto = { description: "Netflix Premium", amount: 22.99 }
 			const updated = { ...mockRecurringExpense, ...dto }
 			vi.mocked(mockService.update).mockResolvedValue(updated)
-			const result = await controller.update("uuid-1", dto)
+			const result = await controller.update(userId, "uuid-1", dto)
 			expect(result).toEqual(updated)
-			expect(mockService.update).toHaveBeenCalledWith("uuid-1", dto)
+			expect(mockService.update).toHaveBeenCalledWith(userId, "uuid-1", dto)
 		})
 	})
 
@@ -68,17 +70,17 @@ describe("RecurringExpenseController", () => {
 			const dto = { cancelledAt: null }
 			const updated = { ...mockRecurringExpense, cancelledAt: null }
 			vi.mocked(mockService.update).mockResolvedValue(updated)
-			const result = await controller.update("uuid-1", dto)
+			const result = await controller.update(userId, "uuid-1", dto)
 			expect(result.cancelledAt).toBeNull()
-			expect(mockService.update).toHaveBeenCalledWith("uuid-1", dto)
+			expect(mockService.update).toHaveBeenCalledWith(userId, "uuid-1", dto)
 		})
 	})
 
 	describe("delete", () => {
 		it("should delegate to service.delete with the given id", async () => {
 			vi.mocked(mockService.delete).mockResolvedValue(undefined)
-			await controller.delete("uuid-1")
-			expect(mockService.delete).toHaveBeenCalledWith("uuid-1")
+			await controller.delete(userId, "uuid-1")
+			expect(mockService.delete).toHaveBeenCalledWith(userId, "uuid-1")
 		})
 	})
 })

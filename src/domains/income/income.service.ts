@@ -20,20 +20,20 @@ export class IncomeService {
 		private readonly budgetPeriodService: BudgetPeriodService
 	) {}
 
-	async findAll(budgetPeriodId?: string): Promise<Income[]> {
+	async findAll(userId: string, budgetPeriodId?: string): Promise<Income[]> {
 		this.logger.debug("Fetching all incomes")
 		try {
-			return await this.incomeRepository.findAll(budgetPeriodId)
+			return await this.incomeRepository.findAll(userId, budgetPeriodId)
 		} catch (error) {
 			this.logger.error("Failed to fetch incomes", error)
 			throw new InternalServerErrorException()
 		}
 	}
 
-	async findById(id: string): Promise<Income> {
+	async findById(userId: string, id: string): Promise<Income> {
 		this.logger.debug(`Fetching income with id: ${id}`)
 		try {
-			const income = await this.incomeRepository.findById(id)
+			const income = await this.incomeRepository.findById(userId, id)
 			if (!income) {
 				throw new NotFoundException(`Income with id ${id} not found`)
 			}
@@ -45,10 +45,10 @@ export class IncomeService {
 		}
 	}
 
-	async create(dto: CreateIncomeDTO): Promise<Income> {
+	async create(userId: string, dto: CreateIncomeDTO): Promise<Income> {
 		try {
-			await this.budgetPeriodService.findById(dto.budgetPeriodId)
-			const income = await this.incomeRepository.create(dto)
+			await this.budgetPeriodService.findById(userId, dto.budgetPeriodId)
+			const income = await this.incomeRepository.create(userId, dto)
 			this.logger.log(`Created income ${income.id}`)
 			return income
 		} catch (error) {
@@ -58,10 +58,14 @@ export class IncomeService {
 		}
 	}
 
-	async update(id: string, dto: UpdateIncomeDTO): Promise<Income> {
+	async update(
+		userId: string,
+		id: string,
+		dto: UpdateIncomeDTO
+	): Promise<Income> {
 		try {
-			await this.findById(id)
-			const updated = await this.incomeRepository.update(id, dto)
+			await this.findById(userId, id)
+			const updated = await this.incomeRepository.update(userId, id, dto)
 			this.logger.log(`Updated income ${id}`)
 			return updated
 		} catch (error) {
@@ -71,10 +75,10 @@ export class IncomeService {
 		}
 	}
 
-	async delete(id: string): Promise<void> {
+	async delete(userId: string, id: string): Promise<void> {
 		try {
-			await this.findById(id)
-			await this.incomeRepository.delete(id)
+			await this.findById(userId, id)
+			await this.incomeRepository.delete(userId, id)
 			this.logger.log(`Deleted income ${id}`)
 		} catch (error) {
 			if (error instanceof HttpException) throw error
