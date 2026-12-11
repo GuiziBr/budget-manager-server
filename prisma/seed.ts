@@ -28,10 +28,28 @@ async function wipeTransactionalData(db: Db) {
 	console.log("  transactional tables cleared")
 }
 
+// Interim owner lookup until the seed creates its own dev admin: seeded rows
+// need a user_id, so the user must already exist (create it through the admin
+// API, see docs/authentication.md section 3.1).
+async function findSeedOwner(db: Db) {
+	const email = process.env.SEED_USER_EMAIL
+	if (!email) {
+		throw new Error("Set SEED_USER_EMAIL to the email of an existing user")
+	}
+	const user = await db.user.findUnique({
+		where: { email: email.toLowerCase() }
+	})
+	if (!user) {
+		throw new Error(`No user with email ${email}: create it first`)
+	}
+	return user.id
+}
+
 async function main() {
 	if (process.env.NODE_ENV === "production") {
 		throw new Error("Refusing to seed in production")
 	}
+	const userId = await findSeedOwner(prisma)
 
 	console.log("Seeding lookup tables (upsert, nothing deleted)...")
 	await seedLookups(prisma)
@@ -43,9 +61,9 @@ async function main() {
 			await wipeTransactionalData(tx)
 
 			// Parents first (foreign keys).
-			const periodId = await seedBudgetPeriods(tx)
-			const ctx: SeedContext = { ref, periodId }
-			await seedInstallmentGroups(tx)
+			const periodId = await seedBudgetPeriods(tx, userId)
+			const ctx: SeedContext = { ref, periodId, userId }
+			await seedInstallmentGroups(tx, ctx)
 			await seedRecurringExpenses(tx, ctx)
 			await seedExpenses(tx, ctx)
 			await seedIncomes(tx, ctx)

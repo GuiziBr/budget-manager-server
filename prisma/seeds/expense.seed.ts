@@ -7,7 +7,10 @@ import {
 } from "./helpers"
 
 // One-time, installment and recurring-generated expenses (linked by id in the JSON).
-export async function seedExpenses(db: Db, { ref, periodId }: SeedContext) {
+export async function seedExpenses(
+	db: Db,
+	{ ref, periodId, userId }: SeedContext
+) {
 	const rows = loadJson<{
 		id: string
 		period: number
@@ -27,6 +30,7 @@ export async function seedExpenses(db: Db, { ref, periodId }: SeedContext) {
 	}>("expenses.json")
 	await db.expense.createMany({
 		data: rows.map((e) => ({
+			userId,
 			id: e.id,
 			budgetPeriodId: periodId(e.period),
 			description: e.description,
