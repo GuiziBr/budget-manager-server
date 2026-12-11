@@ -109,7 +109,7 @@ Design: the service stays free of Prisma, so a new abstract `EnvelopeSpendUserRe
 - [x] Spend cache key in `BudgetEnvelopeService` becomes `userId + externalUserId + year-month`
 - [x] Remove `EXPENSE_API_USER_ID` from `env.ts`, `env.spec.ts`, `.env.example`, `docker-compose.yml`, `.github/workflows/ci.yml`
 - [x] Update the spend repository spec, service spec and [APIs/budget-envelope.md](APIs/budget-envelope.md) / [APIs/expense-server-balance.md](APIs/expense-server-balance.md)
-- [ ] Postman "Budget Manager": no new APIs (no route changed). Not done: the collection was not inspected, so adding the no-`external_user_id` case to the envelope spend requests is still open
+- [x] Postman "Budget Manager": no new APIs (no route changed). Updated the descriptions of the Budget Envelope Find All and Find By ID requests (per-user spend, `null` without `externalUserId`); the Admin Users collection already sets `externalUserId`
 
 ## PR 6: seed (`feat/auth-seed`), pulled into PR 4
 
