@@ -127,7 +127,7 @@ Spec: [section 4.5](authentication.md#45-seed-data).
 
 Can land alongside earlier PRs as each ships. Keep it last so the docs describe shipped behaviour.
 
-- [x] `CLAUDE.md`: Nest v12, TypeScript 6, auth layer rules (global guard, `@Session()`, `userId` in every repository method, Better Auth tables exempt from soft delete)
+- [x] `CLAUDE.md`: Nest v12, TypeScript 6, auth layer rules (global guard, `@UserId()`, `userId` in every repository method, Better Auth tables exempt from soft delete)
 - [x] `README.md`: configuration table (auth variables, plus the missing `EXPENSE_API_*`) and how users are provisioned
 - [x] [TODO.md](TODO.md): mark Authentication & Authorization done and drop the checklist; update the External API Contract note that mentions `EXPENSE_API_USER_ID`
 - [x] `open-questions.md`: OQ-010, OQ-011, OQ-013 change "Implementation (planned)" to implemented; OQ-015 stays open

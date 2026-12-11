@@ -2,10 +2,12 @@
 
 ## Authentication (sign in first)
 
-Every endpoint needs a signed-in user: without a session cookie the whole API answers `401`. There is no sign-up. Use the Postman collections "Auth" and "Admin Users" (environment `localhost`).
+Every budget and lookup endpoint needs a signed-in user: without a session cookie they answer `401`. The exceptions are `/api/auth/*` (sign-in and session routes) and `/admin/users`, which uses `x-admin-api-key` instead of a session. There is no sign-up. Use the Postman collections "Auth" and "Admin Users" (environment `localhost`).
 
 1. **Server env:** `.env` needs `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `FRONTEND_ORIGIN` and `ADMIN_API_KEY` (see `.env.example`), plus `EXPENSE_API_URL` / `EXPENSE_API_KEY` for envelope spend.
-2. **A user to sign in as:** run `npm run seed` (or `npm run docker:seed`); it creates the dev admin from `SEED_USER_EMAIL` / `SEED_USER_PASSWORD` and attaches all seeded data to it. Or create one with *Admin Users → Create* (`POST /admin/users`, header `x-admin-api-key: {{adminApiKey}}`).
+2. **A user to sign in as:** either
+   - run `npm run seed` (or `npm run docker:seed`) against a **disposable** database: it creates the dev admin from `SEED_USER_EMAIL` / `SEED_USER_PASSWORD` and attaches all seeded data to it, but it **deletes every user's budget periods, expenses, incomes, recurring expenses, installment groups and envelopes** before reseeding; or
+   - on a database that already has data, create one with *Admin Users → Create* (`POST /admin/users`, header `x-admin-api-key: {{adminApiKey}}`) with `"role": "admin"`, so the lookup writes in Step 2 work (the default role is `user`, which gets `403` there).
 3. **Sign in:** `POST {{base_url}}/api/auth/sign-in/email` with `{ "email": "...", "password": "..." }`. Expected `200`; Postman's cookie jar stores `better-auth.session_token` and sends it on later requests. Postman sends no `Origin` header, which the server accepts. If you add one, it must equal `FRONTEND_ORIGIN`.
 4. `GET {{base_url}}/api/auth/get-session` returns the session and user (`role`, never `externalUserId`). `POST {{base_url}}/api/auth/sign-out` ends it.
 
@@ -23,7 +25,7 @@ The seeded user has role `admin`, so the lookup writes in Step 2 work. To test a
 | `POST /banks` (or any lookup `POST` / `PATCH` / `DELETE`) as a plain `user` | `403` `Insufficient permissions`; the `GET` routes still return `200` |
 | `POST /banks` as an `admin` | `201` |
 | Any `POST` with a header `Origin: https://evil.example` | `403` |
-| Any `POST` with a non-JSON body (for example `Content-Type: text/plain`) | `415` |
+| Any `POST` to a budget or lookup route with a non-JSON body (for example `Content-Type: text/plain`) | `415` (Better Auth's own routes follow its rules, see [APIs/auth.md](APIs/auth.md)) |
 | Repeated wrong-password sign-ins from the same machine | `429` after the limit |
 
 ### Cross-user scenarios (tenancy)
@@ -34,7 +36,7 @@ Needs two users, A and B, each with their own session (clear cookies when switch
 |---|---|
 | As A, create a budget period, envelope, income and expense; note their ids | `201` |
 | As B, `GET` each of A's records by id | `404` (never `403`) |
-| As B, `PATCH` / `DELETE` each of A's records | `404`; A's data is unchanged |
+| As B, `DELETE` each of A's records, and `PATCH` those that have a `PATCH` route (not budget periods, which are immutable: check their ownership with `GET` and `DELETE`) | `404`; A's data is unchanged |
 | As B, list the same resources | `200` and none of A's records appear |
 | As B, create a period for the same year and month as A's | `201` (uniqueness is per user) |
 | As B, create an expense or income whose `budgetPeriodId` is A's period | `404` |

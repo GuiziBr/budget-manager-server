@@ -43,7 +43,7 @@ Bodies, path params and query params are validated with Zod. A failure returns `
 
 | Status | Body |
 |---|---|
-| `401` | `{ "message": "Unauthorized", "statusCode": 401 }`: no session cookie, or an invalid or expired session. Applies to **every** endpoint. |
+| `401` | `{ "message": "Unauthorized", "statusCode": 401 }`: no session cookie, or an invalid or expired session. Applies to every endpoint of the budget and lookup APIs. It does not apply to [auth.md](auth.md) (Better Auth routes: `get-session` answers `200` with `null` without a session, and a failed sign-in is `401` with a `code`) or to [admin-users.md](admin-users.md) (`401` there means a missing or wrong `x-admin-api-key`). |
 | `403` | `{ "message": "Insufficient permissions", "error": "Forbidden", "statusCode": 403 }`: a signed-in user without the `admin` role called a lookup `POST`, `PATCH` or `DELETE`. |
 | `403` origin | A state-changing request (`POST`, `PATCH`, `PUT`, `DELETE`) whose `Origin` header is present and is not `FRONTEND_ORIGIN`. Requests with no `Origin` (server-to-server, curl, Postman) pass. |
 | `415` | A state-changing request whose body is not `application/json`. |
@@ -58,4 +58,4 @@ A Zod issue looks like `{ "code": "invalid_type", "path": ["name"], "message": "
 
 A record that belongs to another user is reported as `404`, exactly like a missing one.
 
-Each endpoint document lists only the status codes that endpoint can produce. `401` applies to all of them and is not repeated in each document.
+Each endpoint document lists only the status codes that endpoint can produce. `401` applies to all of the budget and lookup endpoints (not to [auth.md](auth.md) or [admin-users.md](admin-users.md), see above) and is not repeated in each document.

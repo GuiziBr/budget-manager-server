@@ -2,7 +2,7 @@
 
 Base route: `/api/auth`. Served by [Better Auth](https://github.com/better-auth/better-auth) inside this server, not by a Nest controller. The frontend should use the typed `authClient` rather than calling these by hand ([../authentication.md](../authentication.md#52-auth-client)). The contract, cookie flags and security rules are in [../authentication.md](../authentication.md#30-sign-in-and-session-served-by-better-auth).
 
-> **Access:** these routes are the only ones reachable without a session, apart from [admin-users.md](admin-users.md). Browser calls must come from `FRONTEND_ORIGIN` (the `Origin` header is checked, `403` otherwise). Bodies must be `application/json`.
+> **Access:** these routes are the only ones reachable without a session, apart from [admin-users.md](admin-users.md). These routes are handled by Better Auth before the Nest `OriginGuard`, so Better Auth's own rules apply, not the Nest API rules: it checks `Origin` against its trusted origins (`FRONTEND_ORIGIN`, `403` otherwise), and sign-in accepts `application/json` and `application/x-www-form-urlencoded`. The frontend should send JSON (the `authClient` does). The `415` for non-JSON bodies applies only to the Nest API routes.
 
 Auth-route errors have the shape `{ "message": string, "code": string }`, not the Nest error contract of the other APIs.
 
@@ -31,8 +31,9 @@ Invalidates the current session and clears the cookie.
 Body: `{ currentPassword, newPassword, revokeOtherSessions }`. The frontend sends `revokeOtherSessions: true`.
 
 - **200**
-- **400** invalid or weak password
-- **401** no session, or wrong current password
+- **400** invalid or weak new password
+- **400** `INVALID_PASSWORD`: the current password is wrong
+- **401** no session
 
 ## Session management
 

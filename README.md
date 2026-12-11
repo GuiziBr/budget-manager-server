@@ -69,11 +69,14 @@ See `.env.example` for a complete template. The seed refuses to run when `NODE_E
 
 ## 🔐 Authentication
 
-Every endpoint requires a signed-in user, and each user sees only their own budget data. Sessions are `HttpOnly` cookies issued by [Better Auth](https://github.com/better-auth/better-auth) inside this server (`/api/auth/*`). The contract for the server and the frontend is in [docs/authentication.md](docs/authentication.md).
+Every budget and lookup endpoint requires a signed-in user, and each user sees only their own budget data. Only the sign-in routes (`/api/auth/*`) and the owner's key-protected `/admin/users` API work without a session. Sessions are `HttpOnly` cookies issued by [Better Auth](https://github.com/better-auth/better-auth) inside this server (`/api/auth/*`). The contract for the server and the frontend is in [docs/authentication.md](docs/authentication.md).
 
 - **There is no public sign-up.** The owner creates users by calling the admin API directly (curl or Postman), never through the frontend and never through a proxy:
 
   ```bash
+  # Export the key from your .env first (curl does not read .env)
+  export ADMIN_API_KEY="$(grep '^ADMIN_API_KEY=' .env | cut -d= -f2-)"
+
   curl -X POST http://localhost:3002/admin/users \
     -H "x-admin-api-key: $ADMIN_API_KEY" \
     -H "Content-Type: application/json" \
