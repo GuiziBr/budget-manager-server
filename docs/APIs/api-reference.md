@@ -2,7 +2,7 @@
 
 One document per API (controller). All routes are served from the app root with no global prefix; the port comes from the `PORT` env var (default `3000`).
 
-> **Authentication (specified, not yet implemented):** every endpoint below requires a signed-in user and only returns or changes that user's own data. The contract is in [../authentication.md](../authentication.md). Users are created by the owner through the admin API documented there (`/admin/users`, `x-admin-api-key`), not by a public sign-up. Budget data is private per user. The lookup resources (`/categories`, `/payment-types`, `/banks`, `/stores`) are shared: any signed-in user can read them, but `POST`, `PATCH` and `DELETE` require the `admin` role. Until it ships, endpoints are open and unscoped.
+> **Authentication:** every endpoint below requires a signed-in user and only returns or changes that user's own data. The contract is in [../authentication.md](../authentication.md). Users are created by the owner through the admin API documented there (`/admin/users`, `x-admin-api-key`), not by a public sign-up. Budget data is private per user. The lookup resources (`/categories`, `/payment-types`, `/banks`, `/stores`) are shared: any signed-in user can read them, but `POST`, `PATCH` and `DELETE` require the `admin` role.
 
 | Document | Base route | Operations |
 |---|---|---|
@@ -43,6 +43,8 @@ Bodies, path params and query params are validated with Zod. A failure returns `
 |---|---|
 | `401` | `{ "message": "Unauthorized", "statusCode": 401 }`: no session cookie, or an invalid or expired session. Applies to **every** endpoint. |
 | `403` | `{ "message": "Insufficient permissions", "error": "Forbidden", "statusCode": 403 }`: a signed-in user without the `admin` role called a lookup `POST`, `PATCH` or `DELETE`. |
+| `403` origin | A state-changing request (`POST`, `PATCH`, `PUT`, `DELETE`) whose `Origin` header is present and is not `FRONTEND_ORIGIN`. Requests with no `Origin` (server-to-server, curl, Postman) pass. |
+| `415` | A state-changing request whose body is not `application/json`. |
 | `400` validation | `{ "message": [ <Zod issue>, ... ], "error": "Bad Request", "statusCode": 400 }` |
 | `400` business rule | `{ "message": "<text>", "error": "Bad Request", "statusCode": 400 }` |
 | `404` | `{ "message": "<Entity> with id <id> not found", "error": "Not Found", "statusCode": 404 }` |

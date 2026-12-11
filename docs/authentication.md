@@ -1,6 +1,6 @@
 # Authentication & Authorization
 
-Status: **specified, not yet implemented in `development`.** The approach was validated in a spike (see [Validation](#validation)). This document is the contract for both the backend and the frontend (Next.js on Vercel), so the two can be built in parallel.
+Status: **implemented in `development`** (backend). The frontend (Next.js on Vercel) is not part of this repository. The approach was validated in a spike and then by the e2e suite (see [Validation](#validation)). This document is the contract for both the backend and the frontend.
 
 Decisions are recorded in [ADR-007](architecture-decisions.md#adr-007-authentication-with-better-auth-hosted-in-the-nestjs-server) (authentication) and [ADR-008](architecture-decisions.md#adr-008-lookup-tables-are-global-with-admin-only-writes) (lookup tables and roles). Open points are in [section 10](#10-open-points).
 
@@ -31,7 +31,7 @@ Owner (curl/Postman) ──x-admin-api-key──► NestJS /admin/users
 
 - **The NestJS server owns authentication.** Users, sessions and credentials live in the same PostgreSQL database as the budget data, so every user-owned table can reference `users.id` with a real foreign key.
 - **The browser only talks to the Next.js origin.** Next.js forwards auth and API calls to NestJS using `rewrites()` (see [Frontend integration](#5-frontend-integration)). The session cookie is therefore **first-party** to the frontend domain, which avoids third-party and cross-site cookie problems.
-- **The session cookie is `HttpOnly`**, so JavaScript cannot read it, and nothing is stored in `localStorage`. Better Auth's sign-in and get-session **response bodies also contain the session `token`**, which JavaScript can read. The frontend must ignore it: never store, log or forward it. The backend should strip `token` from browser-facing auth responses (for example with a Better Auth after hook) if that proves feasible in implementation; until then this is a frontend rule. An XSS bug could still make same-origin requests as the signed-in user, so XSS prevention (CSP, no unsafe HTML) remains required.
+- **The session cookie is `HttpOnly`**, so JavaScript cannot read it, and nothing is stored in `localStorage`. Better Auth's sign-in and get-session **response bodies also contain the session `token`**, which JavaScript can read. The frontend must ignore it: never store, log or forward it. The backend does not strip it, so this is a frontend rule. An XSS bug could still make same-origin requests as the signed-in user, so XSS prevention (CSP, no unsafe HTML) remains required.
 - **Sessions are stored in the database**, so sign-out and password-change revocation take effect immediately (unlike stateless JWTs).
 - **Fail closed.** A global NestJS guard (`AuthGuard`) is registered for the whole app. A new controller is protected automatically. Public access is opt-in per route with `@AllowAnonymous()` and is used only for the admin API (which has its own key guard).
 
@@ -49,16 +49,16 @@ Mounted under `/api/auth` on the NestJS server. Browser calls must come from a [
 
 The owner's admin API ([3.1](#31-user-management-admin-api)) is the only supported way to manage users.
 
-Verified in the spike (sign-up was open there; it is closed in the target design):
+Behaviour of the routes (verified in the spike and the e2e suite; sign-up is closed in the shipped design):
 
 | Method | Route | Purpose | Success | Failure |
 |---|---|---|---|---|
-| POST | `/api/auth/sign-up/email` | **Disabled in the target design.** | | `400` `EMAIL_PASSWORD_SIGN_UP_DISABLED` |
+| POST | `/api/auth/sign-up/email` | **Disabled.** | | `400` `EMAIL_PASSWORD_SIGN_UP_DISABLED` |
 | POST | `/api/auth/sign-in/email` | Body `{ email, password }`. Sets the session cookie. | `200` `{ redirect: false, token, user }` | `401` `{ message, code: "INVALID_EMAIL_OR_PASSWORD" }` |
 | GET | `/api/auth/get-session` | Current session and user | `200` `{ session, user }` | |
 | GET | `/api/auth/ok` | Liveness of the auth handler | `200` | |
 
-Provided by Better Auth, to be confirmed against its generated reference when implementing (the frontend should use the typed `authClient` rather than calling these by hand):
+Provided by Better Auth, to be confirmed against its generated reference when building the frontend (the frontend should use the typed `authClient` rather than calling these by hand):
 
 | Route | Purpose |
 |---|---|
@@ -350,7 +350,7 @@ Each step below is **future scope with no date**. All are opt-in additions: add 
 
 ## Validation
 
-Validated in a spike branch against this repository's stack: Prisma 7.10 with `@prisma/adapter-pg`, NestJS 12, webpack build on Node 26, `better-auth` 1.7 and `@thallesp/nestjs-better-auth` 2.8.
+Validated first in a spike branch against this repository's stack: Prisma 7.10 with `@prisma/adapter-pg`, NestJS 12, webpack build on Node 26, `better-auth` 1.7 and `@thallesp/nestjs-better-auth` 2.8.
 
 - The Prisma adapter accepts the existing `DatabaseService` (a `PrismaClient` subclass); UUID ids work with `generateId: "uuid"`.
 - Both packages are ESM-only and load correctly in the CommonJS webpack build.
@@ -365,4 +365,4 @@ Validated by the e2e suite of the admin users API (`test/admin-users.e2e-spec.ts
 - `@Roles(["admin"])` against the plugin's `role` field (`test/lookup-roles.e2e-spec.ts`): a plain user gets `403` on lookup writes, an admin can write, and a change to `users.role` applies on the next request. The `403` body is `{ "message": "Insufficient permissions", "error": "Forbidden", "statusCode": 403 }`.
 - Sign-in cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`; `get-session`, authenticated `200`, sign-out, same-origin POST through the origin guard, `403` for a foreign origin, `415` for a non-JSON body, and the sign-in rate limit (`429`).
 
-Not yet validated (taken from Better Auth's documentation and source, to be confirmed in implementation): the `Secure` flag and `__Secure-` cookie prefix over HTTPS; the `twoFactor` and passkey plugin migrations; behaviour through the Vercel proxy; the Docker dev server.
+Not yet validated (taken from Better Auth's documentation and source, to be confirmed at first deployment): the `Secure` flag and `__Secure-` cookie prefix over HTTPS; the `twoFactor` and passkey plugin migrations; behaviour through the Vercel proxy; the Docker dev server.

@@ -1,5 +1,7 @@
 # E2E Test Report
 
+> **Predates authentication.** This report was produced before [authentication](authentication.md) shipped: every request below was sent without a session, and the lookups were open to anyone. Today every endpoint needs a signed-in user (`401` otherwise), budget data is scoped per user, and lookup writes need the `admin` role. The results are kept as a record of the domain rules at that time (which have not changed); to repeat them, sign in first (see [qa-postman-guide.md](qa-postman-guide.md#authentication-sign-in-first)). Current automated coverage lives in `test/*.e2e-spec.ts`, including `tenancy.e2e-spec.ts` and `lookup-roles.e2e-spec.ts`.
+
 ## 1. Summary
 
 | | |

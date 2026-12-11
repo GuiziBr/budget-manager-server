@@ -22,21 +22,11 @@ The external expense server used for budget envelope actual-spend data is docume
 
 ## Non-Functional Gaps
 
-### Authentication & Authorization (specified)
+### Authentication & Authorization (done)
 
-Decided and documented in [authentication.md](authentication.md) ([ADR-007](architecture-decisions.md#adr-007-authentication-with-better-auth-hosted-in-the-nestjs-server)): multi-user, all endpoints protected, Better Auth with cookie sessions hosted in this server, Next.js proxying through `rewrites()`. Email + password first, then MFA and passkeys. Users are created by the owner through an admin API; there is no sign-up page. Roles: `user` and `admin`; admins edit the shared lookup tables.
+Implemented and documented in [authentication.md](authentication.md) ([ADR-007](architecture-decisions.md#adr-007-authentication-with-better-auth-hosted-in-the-nestjs-server), [ADR-008](architecture-decisions.md#adr-008-lookup-tables-are-global-with-admin-only-writes)): multi-user, all endpoints protected, Better Auth with cookie sessions hosted in this server, per-user data scoping, admin-only lookup writes, owner-managed users through `/admin/users`, per-user envelope spend. The step-by-step history is in [authentication-implementation-plan.md](authentication-implementation-plan.md).
 
-Resolved in [open-questions.md](open-questions.md): OQ-010 (lookups global, admin-only writes), OQ-011 (per-user `external_user_id`), OQ-013 (no public sign-up), OQ-014 (no user deletion or ban). Still open: OQ-015 (production URLs, needed before the first deployment). OQ-012 (email provider) is future scope.
-
-Implementation checklist (not started):
-- Better Auth tables and `admin` plugin migration; `AuthModule`, global guard, `bodyParser: false`; env vars `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `FRONTEND_ORIGIN`, `ADMIN_API_KEY`; replace the hard-coded CORS origin; add `helmet`.
-- Admin API (`/admin/users`: create, list, update, set password) with `AdminApiKeyGuard`, using `auth.api.createUser` and `auth.$context` (not the plugin's session-bound `setRole` / `setUserPassword`).
-- Block Better Auth's `/api/auth/admin/*` (custom access control with no `user`/`session` permissions, plus a `404` middleware); global `OriginGuard` for state-changing routes; `returned: false` on `externalUserId`.
-- `@Roles(["admin"])` on lookup writes (Category, PaymentType, Bank, Store); keep the delete guard unscoped by user.
-- `user_id` on user-owned tables with scoped repositories and cross-tenant tests; per-user budget-period uniqueness and period-open flow.
-- Per-user envelope spend (`external_user_id`, cache key `userId + externalUserId + year-month`).
-- Reset and re-seed dev databases (no backfill); seed script creates a dev-only admin user.
-- Update `.env`, Docker Compose, the Environment & Deployment docs, `qa-postman-guide.md` (sign-in step, new env vars) and CLAUDE.md (Nest v12, auth layer rules).
+Resolved in [open-questions.md](open-questions.md): OQ-010, OQ-011, OQ-013, OQ-014. Still open: OQ-015 (production URLs, needed before the first deployment). OQ-012 (email provider) is future scope. Remaining deployment follow-up: a trusted-proxy setup for the sign-in rate limit once the Next.js proxy exists. The frontend work (`rewrites()`, `authClient`, login page) lives outside this repository.
 
 ---
 
@@ -55,7 +45,7 @@ Document:
 ### Out of Scope
 
 Explicitly state what this system does **not** do to prevent scope creep. Candidates:
-- Multi-user / multi-tenant support
+- Sharing a budget between users, or an admin viewing other users' budget data (multi-user support itself is implemented)
 - Currency conversion
 - Reporting or aggregation endpoints
 - Push notifications or scheduled jobs exposed via API

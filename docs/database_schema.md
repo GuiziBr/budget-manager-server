@@ -143,7 +143,7 @@ erDiagram
 
 ## Entity Descriptions
 
-### `USER` and authentication tables (planned)
+### `USER` and authentication tables
 Specified in [authentication.md](authentication.md). Better Auth also owns `sessions`, `accounts` and `verifications` (not drawn). These four tables have no `deleted_at`.
 - `role` is `user` (default) or `admin`; admins can edit the lookup tables.
 - `external_user_id` is the user's id on the external expense server (nullable; null means envelope spend is `null`).
