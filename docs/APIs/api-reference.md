@@ -2,10 +2,12 @@
 
 One document per API (controller). All routes are served from the app root with no global prefix; the port comes from the `PORT` env var (default `3000`).
 
-> **Authentication (specified, not yet implemented):** every endpoint below requires a signed-in user and only returns or changes that user's own data. The contract is in [../authentication.md](../authentication.md). Users are created by the owner through the admin API documented there (`/admin/users`, `x-admin-api-key`), not by a public sign-up. Budget data is private per user. The lookup resources (`/categories`, `/payment-types`, `/banks`, `/stores`) are shared: any signed-in user can read them, but `POST`, `PATCH` and `DELETE` require the `admin` role. Until it ships, endpoints are open and unscoped.
+> **Authentication:** every endpoint below, except the two owner/sign-in documents [auth.md](auth.md) and [admin-users.md](admin-users.md), requires a signed-in user and only returns or changes that user's own data. The contract is in [../authentication.md](../authentication.md). Users are created by the owner through the admin API documented there (`/admin/users`, `x-admin-api-key`), not by a public sign-up. Budget data is private per user. The lookup resources (`/categories`, `/payment-types`, `/banks`, `/stores`) are shared: any signed-in user can read them, but `POST`, `PATCH` and `DELETE` require the `admin` role.
 
 | Document | Base route | Operations |
 |---|---|---|
+| [auth.md](auth.md) | `/api/auth` | sign-in, session, sign-out, change password (Better Auth, no session needed to sign in) |
+| [admin-users.md](admin-users.md) | `/admin/users` | create, list, update, set password (owner only, `x-admin-api-key`, no session) |
 | [budget-period.md](budget-period.md) | `/budget-periods` | list, get, open, delete |
 | [budget-envelope.md](budget-envelope.md) | `/budget-envelopes` | list, get, create, update, delete |
 | [expense.md](expense.md) | `/expenses` | paginated list, get, create (3 types), update, delete |
@@ -41,8 +43,10 @@ Bodies, path params and query params are validated with Zod. A failure returns `
 
 | Status | Body |
 |---|---|
-| `401` | `{ "message": "Unauthorized", "statusCode": 401 }`: no session cookie, or an invalid or expired session. Applies to **every** endpoint. |
+| `401` | `{ "message": "Unauthorized", "statusCode": 401 }`: no session cookie, or an invalid or expired session. Applies to every endpoint of the budget and lookup APIs. It does not apply to [auth.md](auth.md) (Better Auth routes: `get-session` answers `200` with `null` without a session, and a failed sign-in is `401` with a `code`) or to [admin-users.md](admin-users.md) (`401` there means a missing or wrong `x-admin-api-key`). |
 | `403` | `{ "message": "Insufficient permissions", "error": "Forbidden", "statusCode": 403 }`: a signed-in user without the `admin` role called a lookup `POST`, `PATCH` or `DELETE`. |
+| `403` origin | A state-changing request (`POST`, `PATCH`, `PUT`, `DELETE`) whose `Origin` header is present and is not `FRONTEND_ORIGIN`. Requests with no `Origin` (server-to-server, curl, Postman) pass. |
+| `415` | A state-changing request whose body is not `application/json`. |
 | `400` validation | `{ "message": [ <Zod issue>, ... ], "error": "Bad Request", "statusCode": 400 }` |
 | `400` business rule | `{ "message": "<text>", "error": "Bad Request", "statusCode": 400 }` |
 | `404` | `{ "message": "<Entity> with id <id> not found", "error": "Not Found", "statusCode": 404 }` |
@@ -54,4 +58,4 @@ A Zod issue looks like `{ "code": "invalid_type", "path": ["name"], "message": "
 
 A record that belongs to another user is reported as `404`, exactly like a missing one.
 
-Each endpoint document lists only the status codes that endpoint can produce. `401` applies to all of them and is not repeated in each document.
+Each endpoint document lists only the status codes that endpoint can produce. `401` applies to all of the budget and lookup endpoints (not to [auth.md](auth.md) or [admin-users.md](admin-users.md), see above) and is not repeated in each document.

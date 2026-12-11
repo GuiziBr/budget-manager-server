@@ -6,8 +6,9 @@ NestJS backend for personal budget management. Supports monthly budget periods, 
 
 ## Tech Stack
 
-- **Framework**: NestJS v10
-- **Language**: TypeScript v5
+- **Framework**: NestJS v12
+- **Language**: TypeScript v6
+- **Auth**: Better Auth (`better-auth`, `@thallesp/nestjs-better-auth`), cookie sessions stored in PostgreSQL
 - **ORM**: Prisma v7 with PostgreSQL (via `@prisma/adapter-pg`)
 - **Validation**: Zod (environment schema + request body/param validation via `ZodValidationPipe`)
 - **Testing**: Vitest
@@ -46,6 +47,7 @@ src/
       <domain>.module.ts
   infra/
     env.ts              # Zod environment schema
+    auth/               # Better Auth setup: auth.factory.ts, AuthModule, origin guard, user-id decorator, middlewares
     infra.module.ts     # exports DatabaseService
     pipes/
       zod-validation.pipe.ts       # reusable ZodValidationPipe
@@ -72,6 +74,18 @@ src/
 - Database columns: `snake_case` (mapped via Prisma `@map`)
 - Path alias: use `@/` for any import that crosses folder boundaries (e.g., `@/domains/category/...`, `@/infra/...`); keep `./` only for same-directory imports
 
+## Authentication & Authorization
+
+Full contract in `docs/authentication.md`. Rules for code:
+
+- **Everything is protected.** `AuthModule` registers a global `AuthGuard`; a new controller is protected automatically. Opt out only with `@AllowAnonymous()`, and today only `AdminUsersController` does (it has its own `AdminApiKeyGuard`). A global `OriginGuard` also checks `Origin` and the JSON content type on state-changing requests.
+- **The user comes from the session, never from the client.** Controllers take the user id with the `@UserId()` decorator (`src/infra/auth/user-id.decorator.ts`) and pass `userId` down. Never read a `userId` from a body, query or param.
+- **Tenancy.** Every method of a repository for a user-owned table (`budget_periods`, `budget_envelopes`, `expenses`, `installment_groups`, `recurring_expenses`, `incomes`) takes `userId` and filters on it together with `deletedAt: null`. Another user's record is a `404`, never a `403`. Ids in payloads that point at user-owned rows are ownership-checked too. A new user-owned domain needs a cross-tenant case in `test/tenancy.e2e-spec.ts`.
+- **Lookups are global** (`categories`, `payment_types`, `banks`, `stores`: no `user_id`). Reads are open to any signed-in user; `POST`, `PATCH` and `DELETE` carry `@Roles(["admin"])`. Their delete guard must stay **unscoped by user** so an admin cannot delete a lookup another user still uses.
+- **Better Auth tables** (`users`, `sessions`, `accounts`, `verifications`) are managed by the library and are an exception to soft delete: no `deletedAt`.
+- **No public sign-up.** Users are created by the owner through `/admin/users` (`x-admin-api-key`). Better Auth's own `/api/auth/admin/*` routes are blocked (404) and must stay unreachable.
+- **ESM-only packages.** `better-auth` and `@thallesp/nestjs-better-auth` are ESM-only while the app is CommonJS (webpack build, `ts-node` seed); this works on Node 24+ through `require()` of ES modules.
+
 ## Adding a New Domain
 
 1. Create `src/domains/<domain>/entities/<domain>.entity.ts` — plain TS class
@@ -83,6 +97,7 @@ src/
 7. Create `src/domains/<domain>/<domain>.module.ts` — wires everything, imports `InfraModule`
 8. Add the new module to `src/app.module.ts`
 9. Write `<domain>.service.spec.ts` and `<domain>.controller.spec.ts`
+10. If the domain is user-owned, add `user_id` (FK to `users.id`) to its table, scope every repository method by `userId`, and add a cross-tenant e2e case
 
 ## Testing
 

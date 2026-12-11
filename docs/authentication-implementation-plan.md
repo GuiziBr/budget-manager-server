@@ -9,7 +9,7 @@ Working checklist for implementing [authentication.md](authentication.md) ([ADR-
 - PR body: use the `/pr-description` skill (Description, What I did, Notes, Usage, Checklist). Open with `gh pr create --base development`. State plainly what was and was not verified.
 - Before every push: `npm run check`, `npm run typecheck` (CI does not run it), `npm run test`, `npm run build`. Run `npm run test:e2e` when e2e files or the schema change.
 - If the PR introduces new APIs (new routes, or a new request/response contract), add them to the Postman collection "Budget Manager" (with the auth setup they need: session cookie, or `x-admin-api-key` for `/admin/*`) and tick the Postman item of that PR. A PR with no new APIs says so in its Postman item.
-- Follow [CLAUDE.md](../CLAUDE.md): DDD layers, `@/` imports across folders, Zod DTOs, soft delete, `vi.fn()` unit tests without `@nestjs/testing`. (CLAUDE.md still says Nest v10; the installed version is 12.6. PR 7 fixes it.)
+- Follow [CLAUDE.md](../CLAUDE.md): DDD layers, `@/` imports across folders, Zod DTOs, soft delete, `vi.fn()` unit tests without `@nestjs/testing`.
 - Local database for manual checks: start a throwaway container (`docker run -d --rm --name <name> -e POSTGRES_USER=admin -e POSTGRES_PASSWORD=admin -e POSTGRES_DB=spike -p 5439:5432 postgres:16.2-alpine3.19`), point `DATABASE_URL` at it, run `npx prisma migrate deploy`, and stop it afterwards. Do not touch the `./db` volume of the compose setup.
 - Generate migration SQL without a database with `npx prisma migrate diff --from-schema <old.prisma> --to-schema prisma/schema.prisma --script` (strip the "Loaded Prisma config" line from the output). Migration folders are `YYYYMMDDHHMMSS_snake_case` and must sort after the latest one.
 
@@ -31,7 +31,7 @@ Working checklist for implementing [authentication.md](authentication.md) ([ADR-
 | 4 Tenancy (`user_id`) | `feat/tenancy-user-id` | Merged, [#147](https://github.com/GuiziBr/budget-manager-server/pull/147) |
 | 5 Per-user envelope spend | `feat/per-user-envelope-spend` | Done, in review |
 | 6 Seed | `feat/auth-seed` | Done inside PR 4 |
-| 7 Docs | `docs/auth-implementation` | Not started |
+| 7 Docs | `docs/auth-implementation` | Done, in review |
 
 ---
 
@@ -127,16 +127,16 @@ Spec: [section 4.5](authentication.md#45-seed-data).
 
 Can land alongside earlier PRs as each ships. Keep it last so the docs describe shipped behaviour.
 
-- [ ] `CLAUDE.md`: Nest v12, TypeScript 6, auth layer rules (global guard, `@Session()`, `userId` in every repository method, Better Auth tables exempt from soft delete)
-- [ ] `README.md`: configuration table (auth variables, plus the missing `EXPENSE_API_*`) and how users are provisioned
-- [ ] [TODO.md](TODO.md): mark Authentication & Authorization done and drop the checklist; update the External API Contract note that mentions `EXPENSE_API_USER_ID`
-- [ ] `open-questions.md`: OQ-010, OQ-011, OQ-013 change "Implementation (planned)" to implemented; OQ-015 stays open
-- [ ] `database_schema.md`: remove "planned" markings
-- [ ] `qa-postman-guide.md`: sign-in and cookie step, new environment variables, 401 / 403 / cross-user 404 scenarios, `external_user_id` in the envelope-spend section
-- [ ] `docs/APIs/*`: lookup docs say `403` is implemented; optional per-endpoint note on `404` for another user's record
-- [ ] [authentication.md](authentication.md): change the status line from "not yet implemented" to implemented and update the Validation section
-- [ ] `e2e-test-report.md`: re-run or mark as predating authentication
-- [ ] Postman "Budget Manager": the "Auth" and "Admin Users" collections and the `localhost` environment variables exist; re-check they match what shipped, and that the other collections work with a signed-in session; this overlaps the `qa-postman-guide.md` item above
+- [x] `CLAUDE.md`: Nest v12, TypeScript 6, auth layer rules (global guard, `@UserId()`, `userId` in every repository method, Better Auth tables exempt from soft delete)
+- [x] `README.md`: configuration table (auth variables, plus the missing `EXPENSE_API_*`) and how users are provisioned
+- [x] [TODO.md](TODO.md): mark Authentication & Authorization done and drop the checklist; update the External API Contract note that mentions `EXPENSE_API_USER_ID`
+- [x] `open-questions.md`: OQ-010, OQ-011, OQ-013 change "Implementation (planned)" to implemented; OQ-015 stays open
+- [x] `database_schema.md`: remove "planned" markings
+- [x] `qa-postman-guide.md`: sign-in and cookie step, new environment variables, 401 / 403 / cross-user 404 scenarios, `external_user_id` in the envelope-spend section
+- [x] `docs/APIs/*`: lookup docs say `403` is implemented; optional per-endpoint note on `404` for another user's record
+- [x] [authentication.md](authentication.md): change the status line from "not yet implemented" to implemented and update the Validation section
+- [x] `e2e-test-report.md`: marked as predating authentication (not re-run)
+- [ ] Not checked in this PR (needs the Postman workspace, not the repository): Postman "Budget Manager": the "Auth" and "Admin Users" collections and the `localhost` environment variables exist; re-check they match what shipped, and that the other collections work with a signed-in session; this overlaps the `qa-postman-guide.md` item above
 
 ## Out of scope for this repository
 

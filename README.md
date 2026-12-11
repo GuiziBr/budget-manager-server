@@ -10,7 +10,7 @@ Budget Manager Server is a robust backend service for personal budget management
 
 ## 🚀 Tech Stack
 
-- **Framework**: [NestJS](https://nestjs.com/) (v10)
+- **Framework**: [NestJS](https://nestjs.com/) (v12)
 - **Language**: [TypeScript](https://www.typescriptlang.org/)
 - **ORM**: [Prisma](https://www.prisma.io/) with **PostgreSQL**
 - **Validation**: [Zod](https://zod.dev/) (for environment and data schemas)
@@ -55,6 +55,38 @@ Copy `.env.example` to `.env` and adjust the variables:
 |---|---|---|
 | `DATABASE_URL` | Prisma/PostgreSQL connection string | `postgresql://admin:admin@localhost:5432/budget-manager?schema=public` |
 | `PORT` | Local port for the NestJS server | `3000` |
+| `EXPENSE_API_URL` | Base URL of the external expense server used for budget envelope spend | `http://localhost:4000` |
+| `EXPENSE_API_KEY` | API key sent to the expense server as `x-api-key` | |
+| `BETTER_AUTH_SECRET` | Signs cookies and encrypts sensitive values. At least 32 random characters (`openssl rand -base64 32`). Rotating it invalidates all sessions | |
+| `BETTER_AUTH_URL` | Public URL of the auth handler as the browser sees it (the frontend origin, because of the proxy) | `http://localhost:3001` |
+| `FRONTEND_ORIGIN` | The only origin allowed to call the API (CORS, trusted origin, CSRF origin check) | `http://localhost:3001` |
+| `ADMIN_API_KEY` | Secret for the owner's `/admin/users` API (`x-admin-api-key`). At least 32 random characters, different from `BETTER_AUTH_SECRET`. Server-side only | |
+| `SEED_USER_EMAIL`, `SEED_USER_PASSWORD`, `SEED_USER_NAME` | Seed only: the dev admin user the seed creates and attaches all seeded data to (`SEED_USER_NAME` is optional, default `Dev Admin`) | `dev@example.com` |
+
+See `.env.example` for a complete template. The seed refuses to run when `NODE_ENV=production`.
+
+---
+
+## 🔐 Authentication
+
+Every budget and lookup endpoint requires a signed-in user, and each user sees only their own budget data. Only the sign-in routes (`/api/auth/*`) and the owner's key-protected `/admin/users` API work without a session. Sessions are `HttpOnly` cookies issued by [Better Auth](https://github.com/better-auth/better-auth) inside this server (`/api/auth/*`). The contract for the server and the frontend is in [docs/authentication.md](docs/authentication.md).
+
+- **There is no public sign-up.** The owner creates users by calling the admin API directly (curl or Postman), never through the frontend and never through a proxy:
+
+  ```bash
+  # Export the key value from your .env first (curl does not read .env; copy the value without quotes)
+  export ADMIN_API_KEY='<value of ADMIN_API_KEY in .env>'
+
+  curl -X POST http://localhost:3002/admin/users \
+    -H "x-admin-api-key: $ADMIN_API_KEY" \
+    -H "Content-Type: application/json" \
+    -d '{ "name": "Ana", "email": "ana@example.com", "password": "a-long-random-passphrase" }'
+  ```
+
+  Also available: `GET /admin/users`, `PATCH /admin/users/:id` (name, role, `externalUserId`) and `PATCH /admin/users/:id/password` (reset, signs the user out everywhere).
+- **Roles:** `user` (default) and `admin`. Admins additionally create, update and delete the shared lookup tables (categories, payment types, banks, stores); everyone else gets `403` on those writes.
+- **Expense server mapping:** set a user's `externalUserId` through the admin API so envelope spend uses that user's data on the expense server. Without it, `spentAmount` is `null`.
+- **Local development:** the seed (`npm run seed` or `npm run docker:seed`) creates a dev admin from `SEED_USER_EMAIL` / `SEED_USER_PASSWORD` and attaches all seeded data to it. Sign in with `POST /api/auth/sign-in/email`. Development databases are reset, not migrated, when `user_id` was introduced.
 
 ---
 
