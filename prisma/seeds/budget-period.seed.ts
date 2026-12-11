@@ -1,7 +1,7 @@
 import { type Db, loadJson, monthStart } from "./helpers"
 
 // Returns a resolver from month offset to the seeded period id.
-export async function seedBudgetPeriods(db: Db) {
+export async function seedBudgetPeriods(db: Db, userId: string) {
 	const periods = loadJson<{ id: string; monthOffset: number }>(
 		"budget-periods.json"
 	)
@@ -10,6 +10,7 @@ export async function seedBudgetPeriods(db: Db) {
 			const first = monthStart(monthOffset)
 			return {
 				id,
+				userId,
 				year: first.getUTCFullYear(),
 				month: first.getUTCMonth() + 1
 			}

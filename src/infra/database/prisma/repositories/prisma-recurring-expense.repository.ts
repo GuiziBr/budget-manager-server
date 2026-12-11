@@ -16,25 +16,28 @@ export class PrismaRecurringExpenseRepository extends RecurringExpenseRepository
 	private mapToRecurringExpense(
 		record: PrismaRecurringExpense
 	): RecurringExpense {
-		return { ...record, amount: record.amount.toNumber() }
+		// userId stays server-side: the API never exposes row ownership
+		const { userId: _userId, ...recurringExpense } = record
+		return { ...recurringExpense, amount: record.amount.toNumber() }
 	}
 
-	async findAll(): Promise<RecurringExpense[]> {
+	async findAll(userId: string): Promise<RecurringExpense[]> {
 		const records = await this.db.recurringExpense.findMany({
-			where: { deletedAt: null }
+			where: { userId, deletedAt: null }
 		})
 		return records.map((r) => this.mapToRecurringExpense(r))
 	}
 
-	async findById(id: string): Promise<RecurringExpense | null> {
+	async findById(userId: string, id: string): Promise<RecurringExpense | null> {
 		const record = await this.db.recurringExpense.findFirst({
-			where: { id, deletedAt: null }
+			where: { id, userId, deletedAt: null }
 		})
 		if (!record) return null
 		return this.mapToRecurringExpense(record)
 	}
 
 	async findActiveForPeriod(
+		userId: string,
 		year: number,
 		month: number
 	): Promise<RecurringExpense[]> {
@@ -42,6 +45,7 @@ export class PrismaRecurringExpenseRepository extends RecurringExpenseRepository
 		const periodStart = new Date(Date.UTC(year, month - 1, 1))
 		const records = await this.db.recurringExpense.findMany({
 			where: {
+				userId,
 				deletedAt: null,
 				startedAt: { lte: periodStart },
 				OR: [{ cancelledAt: null }, { cancelledAt: { gte: periodStart } }]
@@ -50,21 +54,27 @@ export class PrismaRecurringExpenseRepository extends RecurringExpenseRepository
 		return records.map((r) => this.mapToRecurringExpense(r))
 	}
 
-	async create(data: CreateRecurringExpenseDTO): Promise<RecurringExpense> {
+	async create(
+		userId: string,
+		data: CreateRecurringExpenseDTO
+	): Promise<RecurringExpense> {
 		return this.db.$transaction(async (tx) => {
 			await lockLookupsForShare(tx, data)
-			const record = await tx.recurringExpense.create({ data })
+			const record = await tx.recurringExpense.create({
+				data: { ...data, userId }
+			})
 			return this.mapToRecurringExpense(record)
 		})
 	}
 
 	async update(
+		userId: string,
 		id: string,
 		data: UpdateRecurringExpenseDTO
 	): Promise<RecurringExpense> {
-		if (data.cancelledAt === null) return this.reactivate(id, data)
+		if (data.cancelledAt === null) return this.reactivate(userId, id, data)
 		const record = await this.db.recurringExpense.update({
-			where: { id, deletedAt: null },
+			where: { id, userId, deletedAt: null },
 			data
 		})
 		return this.mapToRecurringExpense(record)
@@ -75,29 +85,30 @@ export class PrismaRecurringExpenseRepository extends RecurringExpenseRepository
 	// transaction as the update so reactivation cannot revive a template that
 	// points at a deleted lookup.
 	private async reactivate(
+		userId: string,
 		id: string,
 		data: UpdateRecurringExpenseDTO
 	): Promise<RecurringExpense> {
 		return this.db.$transaction(async (tx) => {
 			const existing = await tx.recurringExpense.findFirst({
-				where: { id, deletedAt: null }
+				where: { id, userId, deletedAt: null }
 			})
 			if (!existing) {
 				throw new NotFoundException(`Recurring expense with id ${id} not found`)
 			}
 			await lockLookupsForShare(tx, existing)
 			const record = await tx.recurringExpense.update({
-				where: { id, deletedAt: null },
+				where: { id, userId, deletedAt: null },
 				data
 			})
 			return this.mapToRecurringExpense(record)
 		})
 	}
 
-	async delete(id: string): Promise<void> {
+	async delete(userId: string, id: string): Promise<void> {
 		const now = new Date()
 		await this.db.recurringExpense.update({
-			where: { id, deletedAt: null },
+			where: { id, userId, deletedAt: null },
 			data: { deletedAt: now, cancelledAt: now }
 		})
 	}

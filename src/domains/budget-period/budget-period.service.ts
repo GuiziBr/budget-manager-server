@@ -23,20 +23,23 @@ export class BudgetPeriodService {
 		private readonly categoryService: CategoryService
 	) {}
 
-	async findAll(): Promise<BudgetPeriod[]> {
+	async findAll(userId: string): Promise<BudgetPeriod[]> {
 		this.logger.debug("Fetching all budget periods")
 		try {
-			return await this.budgetPeriodRepository.findAll()
+			return await this.budgetPeriodRepository.findAll(userId)
 		} catch (error) {
 			this.logger.error("Failed to fetch budget periods", error)
 			throw new InternalServerErrorException()
 		}
 	}
 
-	async findById(id: string): Promise<BudgetPeriod> {
+	async findById(userId: string, id: string): Promise<BudgetPeriod> {
 		this.logger.debug(`Fetching budget period with id: ${id}`)
 		try {
-			const budgetPeriod = await this.budgetPeriodRepository.findById(id)
+			const budgetPeriod = await this.budgetPeriodRepository.findById(
+				userId,
+				id
+			)
 			if (!budgetPeriod) {
 				throw new NotFoundException(`Budget period with id ${id} not found`)
 			}
@@ -48,9 +51,13 @@ export class BudgetPeriodService {
 		}
 	}
 
-	async create(dto: CreateBudgetPeriodDTO): Promise<BudgetPeriod> {
+	async create(
+		userId: string,
+		dto: CreateBudgetPeriodDTO
+	): Promise<BudgetPeriod> {
 		try {
 			const existing = await this.budgetPeriodRepository.findByYearAndMonth(
+				userId,
 				dto.year,
 				dto.month
 			)
@@ -61,7 +68,11 @@ export class BudgetPeriodService {
 			}
 
 			const [recurringTemplates, envelopeCategories] = await Promise.all([
-				this.recurringExpenseService.findActiveForPeriod(dto.year, dto.month),
+				this.recurringExpenseService.findActiveForPeriod(
+					userId,
+					dto.year,
+					dto.month
+				),
 				this.categoryService.findAllWithBudgetEnvelope()
 			])
 
@@ -81,6 +92,7 @@ export class BudgetPeriodService {
 			}))
 
 			const budgetPeriod = await this.budgetPeriodRepository.openPeriod(
+				userId,
 				dto,
 				recurringRows,
 				envelopeRows
@@ -95,12 +107,17 @@ export class BudgetPeriodService {
 	}
 
 	async findByYearAndMonth(
+		userId: string,
 		year: number,
 		month: number
 	): Promise<BudgetPeriod | null> {
 		this.logger.debug(`Fetching budget period for ${year}/${month}`)
 		try {
-			return await this.budgetPeriodRepository.findByYearAndMonth(year, month)
+			return await this.budgetPeriodRepository.findByYearAndMonth(
+				userId,
+				year,
+				month
+			)
 		} catch (error) {
 			this.logger.error(
 				`Failed to fetch budget period for ${year}/${month}`,
@@ -110,16 +127,19 @@ export class BudgetPeriodService {
 		}
 	}
 
-	async delete(id: string): Promise<void> {
+	async delete(userId: string, id: string): Promise<void> {
 		try {
-			await this.findById(id)
-			const hasLinked = await this.budgetPeriodRepository.hasLinkedRecords(id)
+			await this.findById(userId, id)
+			const hasLinked = await this.budgetPeriodRepository.hasLinkedRecords(
+				userId,
+				id
+			)
 			if (hasLinked) {
 				throw new ConflictException(
 					"Cannot delete a budget period that has linked expenses, incomes, or budget envelopes"
 				)
 			}
-			await this.budgetPeriodRepository.delete(id)
+			await this.budgetPeriodRepository.delete(userId, id)
 			this.logger.log(`Deleted budget period ${id}`)
 		} catch (error) {
 			if (error instanceof HttpException) throw error

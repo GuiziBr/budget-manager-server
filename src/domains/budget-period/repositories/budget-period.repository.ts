@@ -17,17 +17,19 @@ export type EnvelopeRow = {
 }
 
 export abstract class BudgetPeriodRepository {
-	abstract findAll(): Promise<BudgetPeriod[]>
-	abstract findById(id: string): Promise<BudgetPeriod | null>
+	abstract findAll(userId: string): Promise<BudgetPeriod[]>
+	abstract findById(userId: string, id: string): Promise<BudgetPeriod | null>
 	abstract findByYearAndMonth(
+		userId: string,
 		year: number,
 		month: number
 	): Promise<BudgetPeriod | null>
-	abstract hasLinkedRecords(id: string): Promise<boolean>
+	abstract hasLinkedRecords(userId: string, id: string): Promise<boolean>
 	abstract openPeriod(
+		userId: string,
 		dto: CreateBudgetPeriodDTO,
 		recurringRows: RecurringExpenseRow[],
 		envelopeRows: EnvelopeRow[]
 	): Promise<BudgetPeriod>
-	abstract delete(id: string): Promise<void>
+	abstract delete(userId: string, id: string): Promise<void>
 }

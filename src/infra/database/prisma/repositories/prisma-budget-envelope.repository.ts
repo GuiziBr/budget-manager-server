@@ -8,6 +8,7 @@ import { DatabaseService } from "@/infra/database/database.service"
 
 type PrismaBudgetEnvelopeRow = {
 	id: string
+	userId: string
 	budgetPeriodId: string
 	categoryId: string
 	allocatedAmount: { toNumber(): number }
@@ -23,12 +24,18 @@ export class PrismaBudgetEnvelopeRepository extends BudgetEnvelopeRepository {
 	}
 
 	private mapToEnvelope(row: PrismaBudgetEnvelopeRow): BudgetEnvelope {
-		return { ...row, allocatedAmount: row.allocatedAmount.toNumber() }
+		// userId stays server-side: the API never exposes row ownership
+		const { userId: _userId, ...envelope } = row
+		return { ...envelope, allocatedAmount: row.allocatedAmount.toNumber() }
 	}
 
-	async findAll(budgetPeriodId?: string): Promise<BudgetEnvelope[]> {
+	async findAll(
+		userId: string,
+		budgetPeriodId?: string
+	): Promise<BudgetEnvelope[]> {
 		const rows = await this.db.budgetEnvelope.findMany({
 			where: {
+				userId,
 				deletedAt: null,
 				...(budgetPeriodId ? { budgetPeriodId } : {})
 			}
@@ -36,17 +43,22 @@ export class PrismaBudgetEnvelopeRepository extends BudgetEnvelopeRepository {
 		return rows.map((r) => this.mapToEnvelope(r))
 	}
 
-	async findById(id: string): Promise<BudgetEnvelope | null> {
+	async findById(userId: string, id: string): Promise<BudgetEnvelope | null> {
 		const row = await this.db.budgetEnvelope.findFirst({
-			where: { id, deletedAt: null }
+			where: { id, userId, deletedAt: null }
 		})
 		if (!row) return null
 		return this.mapToEnvelope(row)
 	}
 
-	async create(data: CreateBudgetEnvelopeDTO): Promise<BudgetEnvelope> {
+	async create(
+		userId: string,
+		data: CreateBudgetEnvelopeDTO
+	): Promise<BudgetEnvelope> {
 		try {
-			const row = await this.db.budgetEnvelope.create({ data })
+			const row = await this.db.budgetEnvelope.create({
+				data: { ...data, userId }
+			})
 			return this.mapToEnvelope(row)
 		} catch (error) {
 			if (
@@ -62,19 +74,20 @@ export class PrismaBudgetEnvelopeRepository extends BudgetEnvelopeRepository {
 	}
 
 	async update(
+		userId: string,
 		id: string,
 		data: UpdateBudgetEnvelopeDTO
 	): Promise<BudgetEnvelope> {
 		const row = await this.db.budgetEnvelope.update({
-			where: { id, deletedAt: null },
+			where: { id, userId, deletedAt: null },
 			data
 		})
 		return this.mapToEnvelope(row)
 	}
 
-	async delete(id: string): Promise<void> {
+	async delete(userId: string, id: string): Promise<void> {
 		await this.db.budgetEnvelope.update({
-			where: { id, deletedAt: null },
+			where: { id, userId, deletedAt: null },
 			data: { deletedAt: new Date() }
 		})
 	}

@@ -10,6 +10,7 @@ import {
 	Post,
 	Query
 } from "@nestjs/common"
+import { UserId } from "@/infra/auth/user-id.decorator"
 import { ZodValidationPipe } from "@/infra/pipes/zod-validation.pipe"
 import {
 	type CreateExpenseDTO,
@@ -38,6 +39,7 @@ export class ExpenseController {
 
 	@Get()
 	findAll(
+		@UserId() userId: string,
 		@Query(
 			"budgetPeriodId",
 			new ZodValidationPipe(expenseBudgetPeriodIdQuerySchema)
@@ -57,7 +59,7 @@ export class ExpenseController {
 		page: number
 		limit: number
 	}> {
-		return this.expenseService.findAll({
+		return this.expenseService.findAll(userId, {
 			budgetPeriodId,
 			page,
 			limit,
@@ -68,31 +70,35 @@ export class ExpenseController {
 
 	@Get(":id")
 	findById(
+		@UserId() userId: string,
 		@Param("id", new ZodValidationPipe(expenseParamSchema)) id: string
 	): Promise<Expense> {
-		return this.expenseService.findById(id)
+		return this.expenseService.findById(userId, id)
 	}
 
 	@Post()
 	create(
+		@UserId() userId: string,
 		@Body(new ZodValidationPipe(createExpenseSchema)) dto: CreateExpenseDTO
 	): Promise<Expense> {
-		return this.expenseService.create(dto)
+		return this.expenseService.create(userId, dto)
 	}
 
 	@Patch(":id")
 	update(
+		@UserId() userId: string,
 		@Param("id", new ZodValidationPipe(expenseParamSchema)) id: string,
 		@Body(new ZodValidationPipe(updateExpenseSchema)) dto: UpdateExpenseDTO
 	): Promise<Expense> {
-		return this.expenseService.update(id, dto)
+		return this.expenseService.update(userId, id, dto)
 	}
 
 	@Delete(":id")
 	@HttpCode(HttpStatus.NO_CONTENT)
 	delete(
+		@UserId() userId: string,
 		@Param("id", new ZodValidationPipe(expenseParamSchema)) id: string
 	): Promise<void> {
-		return this.expenseService.delete(id)
+		return this.expenseService.delete(userId, id)
 	}
 }

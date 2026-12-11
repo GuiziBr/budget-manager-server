@@ -6,7 +6,7 @@ import {
 	type SeedContext
 } from "./helpers"
 
-export async function seedIncomes(db: Db, { periodId }: SeedContext) {
+export async function seedIncomes(db: Db, { periodId, userId }: SeedContext) {
 	const rows = loadJson<{
 		id: string
 		period: number
@@ -17,6 +17,7 @@ export async function seedIncomes(db: Db, { periodId }: SeedContext) {
 	}>("incomes.json")
 	await db.income.createMany({
 		data: rows.map((i) => ({
+			userId,
 			id: i.id,
 			budgetPeriodId: periodId(i.period),
 			description: i.description,

@@ -1,6 +1,12 @@
-import { type DateToken, type Db, loadJson, resolveDate } from "./helpers"
+import {
+	type DateToken,
+	type Db,
+	loadJson,
+	resolveDate,
+	type SeedContext
+} from "./helpers"
 
-export async function seedInstallmentGroups(db: Db) {
+export async function seedInstallmentGroups(db: Db, { userId }: SeedContext) {
 	const rows = loadJson<{
 		id: string
 		description: string
@@ -12,6 +18,7 @@ export async function seedInstallmentGroups(db: Db) {
 	await db.installmentGroup.createMany({
 		data: rows.map((g) => ({
 			...g,
+			userId,
 			firstPurchasedAt: resolveDate(g.firstPurchasedAt)
 		}))
 	})

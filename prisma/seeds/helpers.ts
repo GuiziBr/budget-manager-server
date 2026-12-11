@@ -62,6 +62,8 @@ export type LookupRefs = {
 
 // Shared between the transactional seeds.
 export type SeedContext = {
+	// Owner of every seeded transactional row
+	userId: string
 	ref: LookupRefs
 	periodId: (monthOffset: number) => string
 }

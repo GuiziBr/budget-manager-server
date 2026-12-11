@@ -26,6 +26,8 @@ services:
       - BETTER_AUTH_URL=${BETTER_AUTH_URL}
       - FRONTEND_ORIGIN=${FRONTEND_ORIGIN}
       - ADMIN_API_KEY=${ADMIN_API_KEY}
+      - SEED_USER_EMAIL=${SEED_USER_EMAIL}
+      - SEED_USER_PASSWORD=${SEED_USER_PASSWORD}
     volumes:
       - ./:/server
       - /server/node_modules

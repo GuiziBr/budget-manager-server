@@ -2,7 +2,7 @@ import { type Db, loadJson, type SeedContext } from "./helpers"
 
 export async function seedBudgetEnvelopes(
 	db: Db,
-	{ ref, periodId }: SeedContext
+	{ ref, periodId, userId }: SeedContext
 ) {
 	const rows = loadJson<{
 		id: string
@@ -13,6 +13,7 @@ export async function seedBudgetEnvelopes(
 	await db.budgetEnvelope.createMany({
 		data: rows.map((e) => ({
 			id: e.id,
+			userId,
 			budgetPeriodId: periodId(e.period),
 			categoryId: ref.category(e.category, true),
 			allocatedAmount: e.allocatedAmount

@@ -14,25 +14,28 @@ model BudgetPeriod {
   id        String    @id @default(uuid()) @db.Uuid
   year      Int
   month     Int
+  userId    String    @map("user_id") @db.Uuid
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  expenses       Expense[]
-  incomes        Income[]
+  expenses        Expense[]
+  incomes         Income[]
   budgetEnvelopes BudgetEnvelope[]
+  user            User             @relation(fields: [userId], references: [id])
 
-  // Uniqueness enforced via partial index in migration (WHERE deleted_at IS NULL)
+  @@index([userId])
+  // Uniqueness per (user_id, year, month) enforced via partial index in migration (WHERE deleted_at IS NULL)
   @@map("budget_periods")
 }
 
 model Category {
-  id               String    @id @default(uuid()) @db.Uuid
-  name             String
-  hasBudgetEnvelope Boolean  @default(false) @map("has_budget_envelope")
-  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(3)
+  id                String    @id @default(uuid()) @db.Uuid
+  name              String
+  hasBudgetEnvelope Boolean   @default(false) @map("has_budget_envelope")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   expenses          Expense[]
   recurringExpenses RecurringExpense[]
@@ -92,36 +95,42 @@ model InstallmentGroup {
   totalInstallments    Int       @map("total_installments")
   paymentIntervalDays  Int       @map("payment_interval_days")
   firstPurchasedAt     DateTime  @map("first_purchased_at") @db.Date
+  userId               String    @map("user_id") @db.Uuid
   createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt            DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   expenses Expense[]
+  user     User      @relation(fields: [userId], references: [id])
 
+  @@index([userId])
   @@map("installment_groups")
 }
 
 model RecurringExpense {
-  id            String    @id @default(uuid()) @db.Uuid
-  categoryId    String    @map("category_id") @db.Uuid
-  paymentTypeId String    @map("payment_type_id") @db.Uuid
-  bankId        String?   @map("bank_id") @db.Uuid
-  storeId       String?   @map("store_id") @db.Uuid
-  description   String
-  amount        Decimal   @db.Decimal(10, 2)
-  startedAt     DateTime  @map("started_at") @db.Date
-  cancelledAt   DateTime? @map("cancelled_at") @db.Date
-  monthsAlreadyPaid Int   @default(0) @map("months_already_paid")
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(3)
+  id                String    @id @default(uuid()) @db.Uuid
+  categoryId        String    @map("category_id") @db.Uuid
+  paymentTypeId     String    @map("payment_type_id") @db.Uuid
+  bankId            String?   @map("bank_id") @db.Uuid
+  storeId           String?   @map("store_id") @db.Uuid
+  description       String
+  amount            Decimal   @db.Decimal(10, 2)
+  startedAt         DateTime  @map("started_at") @db.Date
+  cancelledAt       DateTime? @map("cancelled_at") @db.Date
+  monthsAlreadyPaid Int       @default(0) @map("months_already_paid")
+  userId            String    @map("user_id") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   category    Category    @relation(fields: [categoryId], references: [id])
   paymentType PaymentType @relation(fields: [paymentTypeId], references: [id])
   bank        Bank?       @relation(fields: [bankId], references: [id])
   store       Store?      @relation(fields: [storeId], references: [id])
   expenses    Expense[]
+  user        User        @relation(fields: [userId], references: [id])
 
+  @@index([userId])
   @@map("recurring_expenses")
 }
 
@@ -140,6 +149,7 @@ model Expense {
   dueAt              DateTime? @map("due_at") @db.Date
   paidAt             DateTime? @map("paid_at") @db.Date
   amount             Decimal   @db.Decimal(10, 2)
+  userId             String    @map("user_id") @db.Uuid
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(3)
@@ -151,7 +161,9 @@ model Expense {
   store            Store?            @relation(fields: [storeId], references: [id])
   installmentGroup InstallmentGroup? @relation(fields: [installmentGroupId], references: [id])
   recurringExpense RecurringExpense? @relation(fields: [recurringExpenseId], references: [id])
+  user             User              @relation(fields: [userId], references: [id])
 
+  @@index([userId])
   @@map("expenses")
 }
 
@@ -160,13 +172,16 @@ model BudgetEnvelope {
   budgetPeriodId  String    @map("budget_period_id") @db.Uuid
   categoryId      String    @map("category_id") @db.Uuid
   allocatedAmount Decimal   @map("allocated_amount") @db.Decimal(10, 2)
+  userId          String    @map("user_id") @db.Uuid
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   budgetPeriod BudgetPeriod @relation(fields: [budgetPeriodId], references: [id])
   category     Category     @relation(fields: [categoryId], references: [id])
+  user         User         @relation(fields: [userId], references: [id])
 
+  @@index([userId])
   // Uniqueness enforced via partial index in migration (WHERE deleted_at IS NULL)
   @@map("budget_envelopes")
 }
@@ -178,12 +193,15 @@ model Income {
   amount         Decimal   @db.Decimal(10, 2)
   isSalary       Boolean   @default(false) @map("is_salary")
   receivedAt     DateTime? @map("received_at") @db.Date
+  userId         String    @map("user_id") @db.Uuid
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   budgetPeriod BudgetPeriod @relation(fields: [budgetPeriodId], references: [id])
+  user         User         @relation(fields: [userId], references: [id])
 
+  @@index([userId])
   @@map("incomes")
 }
 
@@ -205,6 +223,13 @@ model User {
 
   sessions Session[]
   accounts Account[]
+
+  budgetPeriods     BudgetPeriod[]
+  budgetEnvelopes   BudgetEnvelope[]
+  expenses          Expense[]
+  installmentGroups InstallmentGroup[]
+  recurringExpenses RecurringExpense[]
+  incomes           Income[]
 
   @@map("users")
 }

@@ -14,6 +14,9 @@ import type { BudgetEnvelope } from "./entities/budget-envelope.entity"
 import type { BudgetEnvelopeRepository } from "./repositories/budget-envelope.repository"
 import type { EnvelopeSpendRepository } from "./repositories/envelope-spend.repository"
 
+const userId = "user-1"
+const otherUserId = "user-2"
+
 const now = new Date()
 const currentYear = now.getUTCFullYear()
 const currentMonth = now.getUTCMonth() + 1
@@ -106,7 +109,7 @@ describe("BudgetEnvelopeService", () => {
 	describe("findAll", () => {
 		it("should return all envelopes", async () => {
 			vi.mocked(mockRepository.findAll).mockResolvedValue([mockEnvelope])
-			const result = await service.findAll()
+			const result = await service.findAll(userId)
 			expect(result).toEqual([
 				{
 					...mockEnvelope,
@@ -114,18 +117,18 @@ describe("BudgetEnvelopeService", () => {
 					spendUpdatedAt: expect.any(Date)
 				}
 			])
-			expect(mockRepository.findAll).toHaveBeenCalledWith(undefined)
+			expect(mockRepository.findAll).toHaveBeenCalledWith(userId, undefined)
 		})
 
 		it("should filter by budgetPeriodId when provided", async () => {
 			vi.mocked(mockRepository.findAll).mockResolvedValue([mockEnvelope])
-			await service.findAll("period-uuid")
-			expect(mockRepository.findAll).toHaveBeenCalledWith("period-uuid")
+			await service.findAll(userId, "period-uuid")
+			expect(mockRepository.findAll).toHaveBeenCalledWith(userId, "period-uuid")
 		})
 
 		it("should throw InternalServerErrorException on unexpected error", async () => {
 			vi.mocked(mockRepository.findAll).mockRejectedValue(new Error("DB down"))
-			await expect(service.findAll()).rejects.toThrow(
+			await expect(service.findAll(userId)).rejects.toThrow(
 				InternalServerErrorException
 			)
 		})
@@ -134,7 +137,7 @@ describe("BudgetEnvelopeService", () => {
 	describe("findById", () => {
 		it("should return the envelope when found", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(mockEnvelope)
-			const result = await service.findById("envelope-uuid")
+			const result = await service.findById(userId, "envelope-uuid")
 			expect(result).toEqual({
 				...mockEnvelope,
 				spentAmount: 245.18,
@@ -142,16 +145,40 @@ describe("BudgetEnvelopeService", () => {
 			})
 		})
 
+		it("should forward userId to the repository", async () => {
+			vi.mocked(mockRepository.findById).mockResolvedValue(mockEnvelope)
+			await service.findById(userId, "envelope-uuid")
+			expect(mockRepository.findById).toHaveBeenCalledWith(
+				userId,
+				"envelope-uuid"
+			)
+			expect(mockBudgetPeriodService.findById).toHaveBeenCalledWith(
+				userId,
+				"period-uuid"
+			)
+		})
+
+		it("should throw NotFoundException when the repository returns null for the user", async () => {
+			vi.mocked(mockRepository.findById).mockResolvedValue(null)
+			await expect(
+				service.findById(otherUserId, "envelope-uuid")
+			).rejects.toThrow(NotFoundException)
+			expect(mockRepository.findById).toHaveBeenCalledWith(
+				otherUserId,
+				"envelope-uuid"
+			)
+		})
+
 		it("should throw NotFoundException when not found", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(null)
-			await expect(service.findById("missing-uuid")).rejects.toThrow(
+			await expect(service.findById(userId, "missing-uuid")).rejects.toThrow(
 				NotFoundException
 			)
 		})
 
 		it("should throw InternalServerErrorException on unexpected error", async () => {
 			vi.mocked(mockRepository.findById).mockRejectedValue(new Error("DB down"))
-			await expect(service.findById("envelope-uuid")).rejects.toThrow(
+			await expect(service.findById(userId, "envelope-uuid")).rejects.toThrow(
 				InternalServerErrorException
 			)
 		})
@@ -166,7 +193,7 @@ describe("BudgetEnvelopeService", () => {
 
 		it("should return 0 when the category is missing from the response", async () => {
 			vi.mocked(mockRepository.findAll).mockResolvedValue([parkingEnvelope])
-			const [result] = await service.findAll("period-uuid")
+			const [result] = await service.findAll(userId, "period-uuid")
 			expect(result.spentAmount).toBe(0)
 			expect(result.spendUpdatedAt).toBeInstanceOf(Date)
 		})
@@ -176,7 +203,7 @@ describe("BudgetEnvelopeService", () => {
 				new Map([["category-uuid", -12.5]])
 			)
 			vi.mocked(mockRepository.findAll).mockResolvedValue([mockEnvelope])
-			const [result] = await service.findAll("period-uuid")
+			const [result] = await service.findAll(userId, "period-uuid")
 			expect(result.spentAmount).toBe(0)
 		})
 
@@ -185,7 +212,7 @@ describe("BudgetEnvelopeService", () => {
 				mockEnvelope,
 				parkingEnvelope
 			])
-			const result = await service.findAll("period-uuid")
+			const result = await service.findAll(userId, "period-uuid")
 			expect(result.map((e) => e.spentAmount)).toEqual([245.18, 0])
 			expect(mockSpendRepository.findByMonth).toHaveBeenCalledTimes(1)
 			expect(mockSpendRepository.findByMonth).toHaveBeenCalledWith(
@@ -201,14 +228,14 @@ describe("BudgetEnvelopeService", () => {
 				budgetPeriodId: "period-past-uuid"
 			}
 			vi.mocked(mockBudgetPeriodService.findById).mockImplementation(
-				async (id: string) =>
+				async (_userId: string, id: string) =>
 					id === "period-past-uuid" ? pastBudgetPeriod : mockBudgetPeriod
 			)
 			vi.mocked(mockRepository.findAll).mockResolvedValue([
 				mockEnvelope,
 				otherPeriodEnvelope
 			])
-			await service.findAll()
+			await service.findAll(userId)
 			expect(mockSpendRepository.findByMonth).toHaveBeenCalledTimes(2)
 			expect(mockSpendRepository.findByMonth).toHaveBeenCalledWith(2020, 1)
 		})
@@ -221,7 +248,7 @@ describe("BudgetEnvelopeService", () => {
 				mockEnvelope,
 				parkingEnvelope
 			])
-			const result = await service.findAll("period-uuid")
+			const result = await service.findAll(userId, "period-uuid")
 			expect(result).toHaveLength(2)
 			for (const envelope of result) {
 				expect(envelope.spentAmount).toBeNull()
@@ -235,16 +262,16 @@ describe("BudgetEnvelopeService", () => {
 				.mockRejectedValueOnce(new Error("timeout"))
 				.mockResolvedValueOnce(spentCategoryAmounts)
 			vi.mocked(mockRepository.findAll).mockResolvedValue([mockEnvelope])
-			const [first] = await service.findAll("period-uuid")
-			const [second] = await service.findAll("period-uuid")
+			const [first] = await service.findAll(userId, "period-uuid")
+			const [second] = await service.findAll(userId, "period-uuid")
 			expect(first.spentAmount).toBeNull()
 			expect(second.spentAmount).toBe(245.18)
 		})
 
 		it("should reuse the cached spend of an open period within the TTL", async () => {
 			vi.mocked(mockRepository.findAll).mockResolvedValue([mockEnvelope])
-			await service.findAll("period-uuid")
-			await service.findAll("period-uuid")
+			await service.findAll(userId, "period-uuid")
+			await service.findAll(userId, "period-uuid")
 			expect(mockSpendRepository.findByMonth).toHaveBeenCalledTimes(1)
 		})
 
@@ -252,9 +279,9 @@ describe("BudgetEnvelopeService", () => {
 			vi.useFakeTimers()
 			try {
 				vi.mocked(mockRepository.findAll).mockResolvedValue([mockEnvelope])
-				await service.findAll("period-uuid")
+				await service.findAll(userId, "period-uuid")
 				vi.advanceTimersByTime(61_000)
-				await service.findAll("period-uuid")
+				await service.findAll(userId, "period-uuid")
 				expect(mockSpendRepository.findByMonth).toHaveBeenCalledTimes(2)
 			} finally {
 				vi.useRealTimers()
@@ -268,9 +295,9 @@ describe("BudgetEnvelopeService", () => {
 					pastBudgetPeriod
 				)
 				vi.mocked(mockRepository.findAll).mockResolvedValue([mockEnvelope])
-				await service.findAll("period-past-uuid")
+				await service.findAll(userId, "period-past-uuid")
 				vi.advanceTimersByTime(24 * 60 * 60 * 1000)
-				await service.findAll("period-past-uuid")
+				await service.findAll(userId, "period-past-uuid")
 				expect(mockSpendRepository.findByMonth).toHaveBeenCalledTimes(1)
 			} finally {
 				vi.useRealTimers()
@@ -287,7 +314,7 @@ describe("BudgetEnvelopeService", () => {
 				futurePeriod
 			)
 			vi.mocked(mockRepository.findAll).mockResolvedValue([mockEnvelope])
-			const [result] = await service.findAll("period-future-uuid")
+			const [result] = await service.findAll(userId, "period-future-uuid")
 			expect(result.spentAmount).toBe(245.18)
 			expect(mockSpendRepository.findByMonth).toHaveBeenCalledWith(
 				currentYear + 1,
@@ -295,11 +322,21 @@ describe("BudgetEnvelopeService", () => {
 			)
 		})
 
+		it("should not share cached spend between users", async () => {
+			vi.mocked(mockRepository.findAll).mockResolvedValue([mockEnvelope])
+			await service.findAll(userId, "period-uuid")
+			await service.findAll(otherUserId, "period-uuid")
+			expect(mockSpendRepository.findByMonth).toHaveBeenCalledTimes(2)
+			await service.findAll(userId, "period-uuid")
+			await service.findAll(otherUserId, "period-uuid")
+			expect(mockSpendRepository.findByMonth).toHaveBeenCalledTimes(2)
+		})
+
 		it("should not call the spend API on update or delete", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(mockEnvelope)
 			vi.mocked(mockRepository.update).mockResolvedValue(mockEnvelope)
-			await service.update("envelope-uuid", { allocatedAmount: 600 })
-			await service.delete("envelope-uuid")
+			await service.update(userId, "envelope-uuid", { allocatedAmount: 600 })
+			await service.delete(userId, "envelope-uuid")
 			expect(mockSpendRepository.findByMonth).not.toHaveBeenCalled()
 		})
 	})
@@ -316,13 +353,13 @@ describe("BudgetEnvelopeService", () => {
 			)
 			vi.mocked(mockCategoryService.findById).mockResolvedValue(mockCategory)
 			vi.mocked(mockRepository.create).mockResolvedValue(mockEnvelope)
-			const result = await service.create(dto)
+			const result = await service.create(userId, dto)
 			expect(result).toEqual({
 				...mockEnvelope,
 				spentAmount: 245.18,
 				spendUpdatedAt: expect.any(Date)
 			})
-			expect(mockRepository.create).toHaveBeenCalledWith(dto)
+			expect(mockRepository.create).toHaveBeenCalledWith(userId, dto)
 		})
 
 		it("should throw UnprocessableEntityException when period is in the past", async () => {
@@ -331,7 +368,7 @@ describe("BudgetEnvelopeService", () => {
 			)
 			vi.mocked(mockCategoryService.findById).mockResolvedValue(mockCategory)
 			await expect(
-				service.create({
+				service.create(userId, {
 					budgetPeriodId: "period-past-uuid",
 					categoryId: "category-uuid",
 					allocatedAmount: 100
@@ -348,7 +385,7 @@ describe("BudgetEnvelopeService", () => {
 				nonEnvelopeCategory
 			)
 			await expect(
-				service.create({
+				service.create(userId, {
 					budgetPeriodId: "period-uuid",
 					categoryId: "category-no-envelope-uuid",
 					allocatedAmount: 100
@@ -362,7 +399,7 @@ describe("BudgetEnvelopeService", () => {
 				new Error("DB down")
 			)
 			await expect(
-				service.create({
+				service.create(userId, {
 					budgetPeriodId: "period-uuid",
 					categoryId: "category-uuid",
 					allocatedAmount: 100
@@ -379,7 +416,7 @@ describe("BudgetEnvelopeService", () => {
 				mockBudgetPeriod
 			)
 			vi.mocked(mockRepository.update).mockResolvedValue(updated)
-			const result = await service.update("envelope-uuid", {
+			const result = await service.update(userId, "envelope-uuid", {
 				allocatedAmount: 600
 			})
 			expect(result).toEqual(updated)
@@ -394,7 +431,7 @@ describe("BudgetEnvelopeService", () => {
 				pastBudgetPeriod
 			)
 			await expect(
-				service.update("envelope-uuid", { allocatedAmount: 600 })
+				service.update(userId, "envelope-uuid", { allocatedAmount: 600 })
 			).rejects.toThrow(UnprocessableEntityException)
 			expect(mockRepository.update).not.toHaveBeenCalled()
 		})
@@ -402,7 +439,7 @@ describe("BudgetEnvelopeService", () => {
 		it("should throw NotFoundException when envelope not found", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(null)
 			await expect(
-				service.update("missing-uuid", { allocatedAmount: 600 })
+				service.update(userId, "missing-uuid", { allocatedAmount: 600 })
 			).rejects.toThrow(NotFoundException)
 		})
 
@@ -413,7 +450,7 @@ describe("BudgetEnvelopeService", () => {
 			)
 			vi.mocked(mockRepository.update).mockRejectedValue(new Error("DB down"))
 			await expect(
-				service.update("envelope-uuid", { allocatedAmount: 600 })
+				service.update(userId, "envelope-uuid", { allocatedAmount: 600 })
 			).rejects.toThrow(InternalServerErrorException)
 		})
 	})
@@ -425,8 +462,11 @@ describe("BudgetEnvelopeService", () => {
 				mockBudgetPeriod
 			)
 			vi.mocked(mockRepository.delete).mockResolvedValue(undefined)
-			await service.delete("envelope-uuid")
-			expect(mockRepository.delete).toHaveBeenCalledWith("envelope-uuid")
+			await service.delete(userId, "envelope-uuid")
+			expect(mockRepository.delete).toHaveBeenCalledWith(
+				userId,
+				"envelope-uuid"
+			)
 		})
 
 		it("should throw UnprocessableEntityException when period is in the past", async () => {
@@ -437,7 +477,7 @@ describe("BudgetEnvelopeService", () => {
 			vi.mocked(mockBudgetPeriodService.findById).mockResolvedValue(
 				pastBudgetPeriod
 			)
-			await expect(service.delete("envelope-uuid")).rejects.toThrow(
+			await expect(service.delete(userId, "envelope-uuid")).rejects.toThrow(
 				UnprocessableEntityException
 			)
 			expect(mockRepository.delete).not.toHaveBeenCalled()
@@ -445,7 +485,7 @@ describe("BudgetEnvelopeService", () => {
 
 		it("should throw NotFoundException when envelope not found", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(null)
-			await expect(service.delete("missing-uuid")).rejects.toThrow(
+			await expect(service.delete(userId, "missing-uuid")).rejects.toThrow(
 				NotFoundException
 			)
 		})
@@ -456,7 +496,7 @@ describe("BudgetEnvelopeService", () => {
 				mockBudgetPeriod
 			)
 			vi.mocked(mockRepository.delete).mockRejectedValue(new Error("DB down"))
-			await expect(service.delete("envelope-uuid")).rejects.toThrow(
+			await expect(service.delete(userId, "envelope-uuid")).rejects.toThrow(
 				InternalServerErrorException
 			)
 		})

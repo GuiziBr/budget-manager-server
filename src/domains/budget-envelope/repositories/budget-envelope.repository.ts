@@ -3,12 +3,19 @@ import type { UpdateBudgetEnvelopeDTO } from "../dtos/update-budget-envelope.dto
 import type { BudgetEnvelope } from "../entities/budget-envelope.entity"
 
 export abstract class BudgetEnvelopeRepository {
-	abstract findAll(budgetPeriodId?: string): Promise<BudgetEnvelope[]>
-	abstract findById(id: string): Promise<BudgetEnvelope | null>
-	abstract create(data: CreateBudgetEnvelopeDTO): Promise<BudgetEnvelope>
+	abstract findAll(
+		userId: string,
+		budgetPeriodId?: string
+	): Promise<BudgetEnvelope[]>
+	abstract findById(userId: string, id: string): Promise<BudgetEnvelope | null>
+	abstract create(
+		userId: string,
+		data: CreateBudgetEnvelopeDTO
+	): Promise<BudgetEnvelope>
 	abstract update(
+		userId: string,
 		id: string,
 		data: UpdateBudgetEnvelopeDTO
 	): Promise<BudgetEnvelope>
-	abstract delete(id: string): Promise<void>
+	abstract delete(userId: string, id: string): Promise<void>
 }

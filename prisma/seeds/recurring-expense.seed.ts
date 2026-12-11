@@ -7,7 +7,10 @@ import {
 	type SeedContext
 } from "./helpers"
 
-export async function seedRecurringExpenses(db: Db, { ref }: SeedContext) {
+export async function seedRecurringExpenses(
+	db: Db,
+	{ ref, userId }: SeedContext
+) {
 	const rows = loadJson<{
 		id: string
 		description: string
@@ -22,6 +25,7 @@ export async function seedRecurringExpenses(db: Db, { ref }: SeedContext) {
 	}>("recurring-expenses.json")
 	await db.recurringExpense.createMany({
 		data: rows.map((r) => ({
+			userId,
 			id: r.id,
 			description: r.description,
 			amount: r.amount,

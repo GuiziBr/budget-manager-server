@@ -17,10 +17,10 @@ export class InstallmentGroupService {
 		private readonly installmentGroupRepository: InstallmentGroupRepository
 	) {}
 
-	async findById(id: string): Promise<InstallmentGroup> {
+	async findById(userId: string, id: string): Promise<InstallmentGroup> {
 		this.logger.debug(`Fetching installment group with id: ${id}`)
 		try {
-			const group = await this.installmentGroupRepository.findById(id)
+			const group = await this.installmentGroupRepository.findById(userId, id)
 			if (!group) {
 				throw new NotFoundException(`InstallmentGroup with id ${id} not found`)
 			}
@@ -36,17 +36,19 @@ export class InstallmentGroupService {
 	}
 
 	async update(
+		userId: string,
 		id: string,
 		dto: UpdateInstallmentGroupDTO
 	): Promise<InstallmentGroup> {
 		try {
-			await this.findById(id)
+			await this.findById(userId, id)
 
 			const now = new Date()
 			const currentYear = now.getUTCFullYear()
 			const currentMonth = now.getUTCMonth() + 1
 
 			const group = await this.installmentGroupRepository.update(
+				userId,
 				id,
 				dto,
 				currentYear,

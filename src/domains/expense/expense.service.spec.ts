@@ -14,6 +14,9 @@ import type { Expense } from "./entities/expense.entity"
 import { ExpenseService } from "./expense.service"
 import type { ExpenseRepository } from "./repositories/expense.repository"
 
+const userId = "user-1"
+const otherUserId = "user-2"
+
 const currentPeriod = () => {
 	const now = new Date()
 	return {
@@ -108,12 +111,25 @@ describe("ExpenseService", () => {
 				total: 1,
 				totalAmount: 25.5
 			})
-			const result = await service.findAll({})
+			const result = await service.findAll(userId, {})
 			expect(result.data).toEqual([mockExpense])
 			expect(result.total).toBe(1)
 			expect(result.totalAmount).toBe(25.5)
 			expect(result.page).toBe(1)
 			expect(result.limit).toBe(20)
+		})
+
+		it("should forward userId to repository", async () => {
+			vi.mocked(mockRepository.findAll).mockResolvedValue({
+				data: [],
+				total: 0,
+				totalAmount: 0
+			})
+			await service.findAll(userId, {})
+			expect(mockRepository.findAll).toHaveBeenCalledWith(
+				userId,
+				expect.any(Object)
+			)
 		})
 
 		it("should forward budgetPeriodId filter to repository", async () => {
@@ -122,8 +138,9 @@ describe("ExpenseService", () => {
 				total: 1,
 				totalAmount: 25.5
 			})
-			await service.findAll({ budgetPeriodId: "period-uuid-1" })
+			await service.findAll(userId, { budgetPeriodId: "period-uuid-1" })
 			expect(mockRepository.findAll).toHaveBeenCalledWith(
+				userId,
 				expect.objectContaining({ budgetPeriodId: "period-uuid-1" })
 			)
 		})
@@ -134,8 +151,9 @@ describe("ExpenseService", () => {
 				total: 0,
 				totalAmount: 0
 			})
-			await service.findAll({})
+			await service.findAll(userId, {})
 			expect(mockRepository.findAll).toHaveBeenCalledWith(
+				userId,
 				expect.objectContaining({ sortBy: "createdAt", sortOrder: "desc" })
 			)
 		})
@@ -146,8 +164,9 @@ describe("ExpenseService", () => {
 				total: 0,
 				totalAmount: 0
 			})
-			await service.findAll({ sortBy: "amount", sortOrder: "asc" })
+			await service.findAll(userId, { sortBy: "amount", sortOrder: "asc" })
 			expect(mockRepository.findAll).toHaveBeenCalledWith(
+				userId,
 				expect.objectContaining({ sortBy: "amount", sortOrder: "asc" })
 			)
 		})
@@ -160,8 +179,9 @@ describe("ExpenseService", () => {
 					total: 0,
 					totalAmount: 0
 				})
-				await service.findAll({ sortBy, sortOrder: "asc" })
+				await service.findAll(userId, { sortBy, sortOrder: "asc" })
 				expect(mockRepository.findAll).toHaveBeenCalledWith(
+					userId,
 					expect.objectContaining({ sortBy, sortOrder: "asc" })
 				)
 			}
@@ -169,7 +189,7 @@ describe("ExpenseService", () => {
 
 		it("should throw InternalServerErrorException on unexpected error", async () => {
 			vi.mocked(mockRepository.findAll).mockRejectedValue(new Error("DB down"))
-			await expect(service.findAll({})).rejects.toThrow(
+			await expect(service.findAll(userId, {})).rejects.toThrow(
 				InternalServerErrorException
 			)
 		})
@@ -178,20 +198,36 @@ describe("ExpenseService", () => {
 	describe("findById", () => {
 		it("should return the expense when found", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(mockExpense)
-			const result = await service.findById("expense-uuid-1")
+			const result = await service.findById(userId, "expense-uuid-1")
 			expect(result).toEqual(mockExpense)
+		})
+
+		it("should forward userId to the repository", async () => {
+			vi.mocked(mockRepository.findById).mockResolvedValue(mockExpense)
+			await service.findById(userId, "expense-uuid-1")
+			expect(mockRepository.findById).toHaveBeenCalledWith(
+				userId,
+				"expense-uuid-1"
+			)
+		})
+
+		it("should throw NotFoundException when expense belongs to another user", async () => {
+			vi.mocked(mockRepository.findById).mockResolvedValue(null)
+			await expect(
+				service.findById(otherUserId, "expense-uuid-1")
+			).rejects.toThrow(NotFoundException)
 		})
 
 		it("should throw NotFoundException when expense not found", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(null)
-			await expect(service.findById("missing")).rejects.toThrow(
+			await expect(service.findById(userId, "missing")).rejects.toThrow(
 				NotFoundException
 			)
 		})
 
 		it("should throw InternalServerErrorException on unexpected error", async () => {
 			vi.mocked(mockRepository.findById).mockRejectedValue(new Error("DB down"))
-			await expect(service.findById("expense-uuid-1")).rejects.toThrow(
+			await expect(service.findById(userId, "expense-uuid-1")).rejects.toThrow(
 				InternalServerErrorException
 			)
 		})
@@ -216,9 +252,10 @@ describe("ExpenseService", () => {
 				mockPaymentTypeNoStatement as never
 			)
 			vi.mocked(mockRepository.create).mockResolvedValue(mockExpense)
-			const result = await service.create(dto)
+			const result = await service.create(userId, dto)
 			expect(result).toEqual(mockExpense)
 			expect(mockRepository.create).toHaveBeenCalledWith(
+				userId,
 				expect.objectContaining({ description: "Groceries", amount: 150 })
 			)
 		})
@@ -227,7 +264,9 @@ describe("ExpenseService", () => {
 			vi.mocked(mockBudgetPeriodService.findById).mockRejectedValue(
 				new NotFoundException("not found")
 			)
-			await expect(service.create(dto)).rejects.toThrow(NotFoundException)
+			await expect(service.create(userId, dto)).rejects.toThrow(
+				NotFoundException
+			)
 			expect(mockRepository.create).not.toHaveBeenCalled()
 		})
 
@@ -238,7 +277,9 @@ describe("ExpenseService", () => {
 			vi.mocked(mockCategoryService.findById).mockRejectedValue(
 				new NotFoundException("not found")
 			)
-			await expect(service.create(dto)).rejects.toThrow(NotFoundException)
+			await expect(service.create(userId, dto)).rejects.toThrow(
+				NotFoundException
+			)
 			expect(mockRepository.create).not.toHaveBeenCalled()
 		})
 
@@ -254,7 +295,7 @@ describe("ExpenseService", () => {
 				new NotFoundException("not found")
 			)
 			await expect(
-				service.create({ ...dto, bankId: "bank-uuid-1" })
+				service.create(userId, { ...dto, bankId: "bank-uuid-1" })
 			).rejects.toThrow(NotFoundException)
 			expect(mockRepository.create).not.toHaveBeenCalled()
 		})
@@ -271,7 +312,7 @@ describe("ExpenseService", () => {
 				new NotFoundException("not found")
 			)
 			await expect(
-				service.create({ ...dto, storeId: "store-uuid-1" })
+				service.create(userId, { ...dto, storeId: "store-uuid-1" })
 			).rejects.toThrow(NotFoundException)
 			expect(mockRepository.create).not.toHaveBeenCalled()
 		})
@@ -285,7 +326,7 @@ describe("ExpenseService", () => {
 				mockPaymentTypeNoStatement as never
 			)
 			vi.mocked(mockRepository.create).mockResolvedValue(mockExpense)
-			await service.create(dto)
+			await service.create(userId, dto)
 			expect(mockBankService.findById).not.toHaveBeenCalled()
 			expect(mockStoreService.findById).not.toHaveBeenCalled()
 		})
@@ -299,7 +340,7 @@ describe("ExpenseService", () => {
 				mockPaymentTypeWithStatement as never
 			)
 			await expect(
-				service.create({ ...dto, paymentTypeId: "payment-type-uuid-2" })
+				service.create(userId, { ...dto, paymentTypeId: "payment-type-uuid-2" })
 			).rejects.toThrow(BadRequestException)
 			expect(mockRepository.create).not.toHaveBeenCalled()
 		})
@@ -313,7 +354,7 @@ describe("ExpenseService", () => {
 				mockPaymentTypeWithStatement as never
 			)
 			vi.mocked(mockRepository.create).mockResolvedValue(mockExpense)
-			const result = await service.create({
+			const result = await service.create(userId, {
 				...dto,
 				paymentTypeId: "payment-type-uuid-2",
 				bankId: "bank-uuid-1"
@@ -330,7 +371,7 @@ describe("ExpenseService", () => {
 				mockPaymentTypeNoStatement as never
 			)
 			vi.mocked(mockRepository.create).mockRejectedValue(new Error("DB down"))
-			await expect(service.create(dto)).rejects.toThrow(
+			await expect(service.create(userId, dto)).rejects.toThrow(
 				InternalServerErrorException
 			)
 		})
@@ -359,17 +400,37 @@ describe("ExpenseService", () => {
 				mockExpense
 			)
 
-			await service.create(dto)
+			await service.create(userId, dto)
 
 			const expectedStartedAt = new Date(
 				Date.UTC(period.year, period.month - 1, 1)
 			)
 			expect(mockRepository.createWithRecurringTemplate).toHaveBeenCalledWith(
+				userId,
 				expect.objectContaining({ description: "Netflix", amount: 20 }),
 				expect.objectContaining({
 					startedAt: expectedStartedAt,
 					monthsAlreadyPaid: 0
 				})
+			)
+		})
+
+		it("should forward userId to createWithRecurringTemplate", async () => {
+			vi.mocked(mockBudgetPeriodService.findById).mockResolvedValue(
+				currentPeriod() as never
+			)
+			vi.mocked(mockCategoryService.findById).mockResolvedValue({} as never)
+			vi.mocked(mockPaymentTypeService.findById).mockResolvedValue(
+				mockPaymentTypeNoStatement as never
+			)
+			vi.mocked(mockRepository.createWithRecurringTemplate).mockResolvedValue(
+				mockExpense
+			)
+			await service.create(userId, dto)
+			expect(mockRepository.createWithRecurringTemplate).toHaveBeenCalledWith(
+				userId,
+				expect.any(Object),
+				expect.any(Object)
 			)
 		})
 
@@ -385,9 +446,9 @@ describe("ExpenseService", () => {
 				mockExpense
 			)
 
-			await service.create({ ...dto, monthsAlreadyPaid: 10 })
+			await service.create(userId, { ...dto, monthsAlreadyPaid: 10 })
 
-			const [expenseData, templateData] = vi.mocked(
+			const [, expenseData, templateData] = vi.mocked(
 				mockRepository.createWithRecurringTemplate
 			).mock.calls[0]
 			expect(templateData.monthsAlreadyPaid).toBe(10)
@@ -428,11 +489,11 @@ describe("ExpenseService", () => {
 				secondExpense
 			])
 
-			const result = await service.create(dto)
+			const result = await service.create(userId, dto)
 			expect(result.installmentNumber).toBe(1)
 			const call = vi.mocked(mockRepository.createInstallmentExpenses).mock
 				.calls[0]
-			expect(call[1]).toHaveLength(2)
+			expect(call[2]).toHaveLength(2)
 		})
 
 		it("should fall back to expenses[0] when no installment #1 is returned", async () => {
@@ -450,7 +511,7 @@ describe("ExpenseService", () => {
 			vi.mocked(mockRepository.createInstallmentExpenses).mockResolvedValue([
 				secondExpense
 			])
-			const result = await service.create(dto)
+			const result = await service.create(userId, dto)
 			expect(result.installmentNumber).toBe(2)
 		})
 
@@ -465,7 +526,9 @@ describe("ExpenseService", () => {
 			vi.mocked(mockBudgetPeriodService.findByYearAndMonth).mockResolvedValue(
 				null
 			)
-			await expect(service.create(dto)).rejects.toThrow(BadRequestException)
+			await expect(service.create(userId, dto)).rejects.toThrow(
+				BadRequestException
+			)
 			expect(mockRepository.createInstallmentExpenses).not.toHaveBeenCalled()
 		})
 
@@ -486,9 +549,9 @@ describe("ExpenseService", () => {
 				{ ...mockExpense, installmentNumber: 1 }
 			])
 
-			await service.create(dto)
+			await service.create(userId, dto)
 			const expenseRows = vi.mocked(mockRepository.createInstallmentExpenses)
-				.mock.calls[0][1]
+				.mock.calls[0][2]
 			expect(expenseRows[0].purchasedAt).not.toBeNull()
 			expect(expenseRows[1].purchasedAt).toBeNull()
 			expect(expenseRows[2].purchasedAt).toBeNull()
@@ -496,6 +559,18 @@ describe("ExpenseService", () => {
 	})
 
 	describe("update", () => {
+		it("should throw NotFoundException when expense belongs to another user", async () => {
+			vi.mocked(mockRepository.findById).mockResolvedValue(null)
+			await expect(
+				service.update(otherUserId, "expense-uuid-1", { description: "x" })
+			).rejects.toThrow(NotFoundException)
+			expect(mockRepository.findById).toHaveBeenCalledWith(
+				otherUserId,
+				"expense-uuid-1"
+			)
+			expect(mockRepository.update).not.toHaveBeenCalled()
+		})
+
 		it("should update expense when period is current", async () => {
 			const dto = { description: "Updated groceries" }
 			vi.mocked(mockRepository.findById).mockResolvedValue(mockExpense)
@@ -506,9 +581,13 @@ describe("ExpenseService", () => {
 				...mockExpense,
 				...dto
 			})
-			const result = await service.update("expense-uuid-1", dto)
+			const result = await service.update(userId, "expense-uuid-1", dto)
 			expect(result.description).toBe("Updated groceries")
-			expect(mockRepository.update).toHaveBeenCalledWith("expense-uuid-1", dto)
+			expect(mockRepository.update).toHaveBeenCalledWith(
+				userId,
+				"expense-uuid-1",
+				dto
+			)
 		})
 
 		it("should throw NotFoundException when bank not found on update", async () => {
@@ -517,7 +596,7 @@ describe("ExpenseService", () => {
 				new NotFoundException("not found")
 			)
 			await expect(
-				service.update("expense-uuid-1", { bankId: "bank-uuid-1" })
+				service.update(userId, "expense-uuid-1", { bankId: "bank-uuid-1" })
 			).rejects.toThrow(NotFoundException)
 			expect(mockRepository.update).not.toHaveBeenCalled()
 		})
@@ -528,7 +607,7 @@ describe("ExpenseService", () => {
 				new NotFoundException("not found")
 			)
 			await expect(
-				service.update("expense-uuid-1", { storeId: "store-uuid-1" })
+				service.update(userId, "expense-uuid-1", { storeId: "store-uuid-1" })
 			).rejects.toThrow(NotFoundException)
 			expect(mockRepository.update).not.toHaveBeenCalled()
 		})
@@ -536,7 +615,7 @@ describe("ExpenseService", () => {
 		it("should skip lookup when clearing bankId/storeId with null", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(mockExpense)
 			vi.mocked(mockRepository.update).mockResolvedValue(mockExpense)
-			await service.update("expense-uuid-1", { storeId: null })
+			await service.update(userId, "expense-uuid-1", { storeId: null })
 			expect(mockStoreService.findById).not.toHaveBeenCalled()
 		})
 
@@ -547,19 +626,23 @@ describe("ExpenseService", () => {
 				...pastExpense,
 				description: "x"
 			})
-			const result = await service.update("expense-uuid-1", {
+			const result = await service.update(userId, "expense-uuid-1", {
 				description: "x"
 			})
 			expect(result.description).toBe("x")
-			expect(mockRepository.update).toHaveBeenCalledWith("expense-uuid-1", {
-				description: "x"
-			})
+			expect(mockRepository.update).toHaveBeenCalledWith(
+				userId,
+				"expense-uuid-1",
+				{
+					description: "x"
+				}
+			)
 		})
 
 		it("should throw NotFoundException when expense not found", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(null)
 			await expect(
-				service.update("missing", { description: "x" })
+				service.update(userId, "missing", { description: "x" })
 			).rejects.toThrow(NotFoundException)
 		})
 
@@ -572,7 +655,7 @@ describe("ExpenseService", () => {
 				new NotFoundException("Category not found")
 			)
 			await expect(
-				service.update("expense-uuid-1", { categoryId: "missing-uuid" })
+				service.update(userId, "expense-uuid-1", { categoryId: "missing-uuid" })
 			).rejects.toThrow(NotFoundException)
 			expect(mockRepository.update).not.toHaveBeenCalled()
 		})
@@ -586,7 +669,7 @@ describe("ExpenseService", () => {
 				mockPaymentTypeWithStatement as never
 			)
 			await expect(
-				service.update("expense-uuid-1", {
+				service.update(userId, "expense-uuid-1", {
 					paymentTypeId: "payment-type-uuid-2"
 				})
 			).rejects.toThrow(BadRequestException)
@@ -607,7 +690,7 @@ describe("ExpenseService", () => {
 			)
 			vi.mocked(mockRepository.update).mockResolvedValue(expenseWithBank)
 			await expect(
-				service.update("expense-uuid-1", {
+				service.update(userId, "expense-uuid-1", {
 					paymentTypeId: "payment-type-uuid-2"
 				})
 			).resolves.toBeDefined()
@@ -628,7 +711,7 @@ describe("ExpenseService", () => {
 				mockPaymentTypeWithStatement as never
 			)
 			await expect(
-				service.update("expense-uuid-1", { bankId: null })
+				service.update(userId, "expense-uuid-1", { bankId: null })
 			).rejects.toThrow(BadRequestException)
 			expect(mockRepository.update).not.toHaveBeenCalled()
 		})
@@ -640,30 +723,46 @@ describe("ExpenseService", () => {
 			)
 			vi.mocked(mockRepository.update).mockRejectedValue(new Error("DB down"))
 			await expect(
-				service.update("expense-uuid-1", { description: "x" })
+				service.update(userId, "expense-uuid-1", { description: "x" })
 			).rejects.toThrow(InternalServerErrorException)
 		})
 	})
 
 	describe("delete", () => {
+		it("should throw NotFoundException when expense belongs to another user", async () => {
+			vi.mocked(mockRepository.findById).mockResolvedValue(null)
+			await expect(
+				service.delete(otherUserId, "expense-uuid-1")
+			).rejects.toThrow(NotFoundException)
+			expect(mockRepository.delete).not.toHaveBeenCalled()
+		})
+
 		it("should delete an expense", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(mockExpense)
 			vi.mocked(mockRepository.delete).mockResolvedValue(undefined)
-			await service.delete("expense-uuid-1")
-			expect(mockRepository.delete).toHaveBeenCalledWith("expense-uuid-1")
+			await service.delete(userId, "expense-uuid-1")
+			expect(mockRepository.delete).toHaveBeenCalledWith(
+				userId,
+				"expense-uuid-1"
+			)
 		})
 
 		it("should delete an expense from a past budget period", async () => {
 			const pastExpense = { ...mockExpense, budgetPeriodId: "period-uuid-past" }
 			vi.mocked(mockRepository.findById).mockResolvedValue(pastExpense)
 			vi.mocked(mockRepository.delete).mockResolvedValue(undefined)
-			await service.delete("expense-uuid-1")
-			expect(mockRepository.delete).toHaveBeenCalledWith("expense-uuid-1")
+			await service.delete(userId, "expense-uuid-1")
+			expect(mockRepository.delete).toHaveBeenCalledWith(
+				userId,
+				"expense-uuid-1"
+			)
 		})
 
 		it("should throw NotFoundException when expense not found", async () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(null)
-			await expect(service.delete("missing")).rejects.toThrow(NotFoundException)
+			await expect(service.delete(userId, "missing")).rejects.toThrow(
+				NotFoundException
+			)
 		})
 
 		it("should throw InternalServerErrorException on unexpected error", async () => {
@@ -672,7 +771,7 @@ describe("ExpenseService", () => {
 				currentPeriod() as never
 			)
 			vi.mocked(mockRepository.delete).mockRejectedValue(new Error("DB down"))
-			await expect(service.delete("expense-uuid-1")).rejects.toThrow(
+			await expect(service.delete(userId, "expense-uuid-1")).rejects.toThrow(
 				InternalServerErrorException
 			)
 		})

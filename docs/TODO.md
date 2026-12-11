@@ -128,4 +128,6 @@ When setting up production, configure level filtering so `debug`/`verbose` are d
 - Rows reference lookups by name (e.g. `"category": "Grocery"`) and have stable ids. Installment and recurring expenses are written out explicitly in `expenses.json` and linked by id.
 - Dates are relative to the run month as `"<monthOffset>/<day>"` (e.g. `"-1/28"` = day 28 of last month, clamped to the month length). Rows in the current month assume a run around the 6th, so some "overdue" rows may not be overdue yet when seeded earlier in the month.
 
+**Owner:** every seeded row needs a `user_id`, so the seed upserts one dev-only admin user from `SEED_USER_EMAIL` and `SEED_USER_PASSWORD` (optional `SEED_USER_NAME`, default `Dev Admin`; see `.env.example`) and attaches all seeded budget data to it. Re-running resets that user's password. The password is hashed with Better Auth's own hasher (`better-auth/crypto`), which `ts-node` loads through `require()` on Node 26.
+
 **Adding a domain:** add `prisma/seed-data/<table>.json` and `prisma/seeds/<domain>.seed.ts`, then call it from `seed.ts` in foreign-key order (and add its table to the wipe).
