@@ -121,7 +121,9 @@ describe("tenancy: users only see their own budget data", () => {
 			description: "A installment",
 			amountPerInstallment: 30,
 			totalInstallments: 2,
-			paymentIntervalDays: 30,
+			// 31 days always lands the second installment outside the current month,
+			// so the expected expense count does not depend on the run date
+			paymentIntervalDays: 31,
 			firstPurchasedAt: now.toISOString().slice(0, 10)
 		})
 		expect(installment.status).toBe(201)
