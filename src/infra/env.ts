@@ -6,8 +6,6 @@ export const envSchema = z
 		PORT: z.coerce.number().default(3000),
 		EXPENSE_API_URL: z.url({ protocol: /^https?$/ }),
 		EXPENSE_API_KEY: z.string().min(1),
-		// Removed in the per-user envelope spend change (replaced by users.external_user_id)
-		EXPENSE_API_USER_ID: z.uuid(),
 		BETTER_AUTH_SECRET: z.string().min(32),
 		BETTER_AUTH_URL: z.url(),
 		// Compared exactly with the browser Origin header, so keep only the origin

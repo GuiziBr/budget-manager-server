@@ -5,7 +5,6 @@ const validEnv = {
 	DATABASE_URL: "postgresql://admin:admin@localhost:5432/db?schema=public",
 	EXPENSE_API_URL: "http://host.docker.internal:3000",
 	EXPENSE_API_KEY: "secret",
-	EXPENSE_API_USER_ID: "7c1f0d3e-5b0a-4b8e-9a52-1f6a2c4d8e90",
 	BETTER_AUTH_SECRET: "a".repeat(32),
 	BETTER_AUTH_URL: "http://localhost:3001",
 	FRONTEND_ORIGIN: "http://localhost:3001",
