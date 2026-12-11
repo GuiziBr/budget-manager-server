@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import { ConflictException, NotFoundException } from "@nestjs/common"
 import type { ConfigService } from "@nestjs/config"
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
@@ -36,27 +37,38 @@ const now = new Date()
 const year = now.getUTCFullYear()
 const month = now.getUTCMonth() + 1
 
-type Ids = Record<(typeof refKey)[LookupKind], string> & { periodId: string }
+type Ids = Record<(typeof refKey)[LookupKind], string> & {
+	periodId: string
+	userId: string
+}
 
 async function seed(): Promise<Ids> {
+	const user = await db.user.create({
+		data: {
+			name: "Race",
+			email: `${randomUUID()}@race.test`
+		}
+	})
 	const [bank, store, category, paymentType, period] = await Promise.all([
 		db.bank.create({ data: { name: "Bank" } }),
 		db.store.create({ data: { name: "Store" } }),
 		db.category.create({ data: { name: "Category" } }),
 		db.paymentType.create({ data: { name: "Payment" } }),
-		db.budgetPeriod.create({ data: { year, month } })
+		db.budgetPeriod.create({ data: { year, month, userId: user.id } })
 	])
 	return {
 		bankId: bank.id,
 		storeId: store.id,
 		categoryId: category.id,
 		paymentTypeId: paymentType.id,
-		periodId: period.id
+		periodId: period.id,
+		userId: user.id
 	}
 }
 
 function expenseData(ids: Ids) {
 	return {
+		userId: ids.userId,
 		budgetPeriodId: ids.periodId,
 		categoryId: ids.categoryId,
 		paymentTypeId: ids.paymentTypeId,
@@ -95,13 +107,19 @@ async function release() {
 	return { gate, release }
 }
 
-beforeEach(async () => {
-	await db.$executeRawUnsafe(
+function clearData() {
+	return db.$executeRawUnsafe(
 		`TRUNCATE expenses, recurring_expenses, installment_groups, budget_envelopes, budget_periods, banks, stores, categories, payment_types CASCADE`
 	)
-})
+}
 
-afterAll(() => db.$disconnect())
+beforeEach(clearData)
+
+afterAll(async () => {
+	await clearData()
+	await db.user.deleteMany({ where: { email: { endsWith: "@race.test" } } })
+	await db.$disconnect()
+})
 
 describe.each(kinds)("%s lookup race", (kind) => {
 	it("delete waits for an in-flight referencing write and then reports a conflict", async () => {
@@ -156,7 +174,7 @@ describe.each(kinds)("%s lookup race", (kind) => {
 		})
 		await hasLock
 
-		const creating = expenseRepo.create(expenseData(ids)).then(
+		const creating = expenseRepo.create(ids.userId, expenseData(ids)).then(
 			() => "created",
 			(e) => e
 		)
