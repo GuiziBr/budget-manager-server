@@ -26,8 +26,8 @@ Working checklist for implementing [authentication.md](authentication.md) ([ADR-
 |---|---|---|
 | 1 Foundation | `feat/auth-foundation` | Merged, [#144](https://github.com/GuiziBr/budget-manager-server/pull/144) |
 | 2 Admin users API | `feat/admin-users-api` | Merged, [#145](https://github.com/GuiziBr/budget-manager-server/pull/145) |
-| 3 Lookup admin roles | `feat/lookup-admin-roles` | Done, in review, [#146](https://github.com/GuiziBr/budget-manager-server/pull/146) |
-| 4 Tenancy (`user_id`) | `feat/tenancy-user-id` | Not started |
+| 3 Lookup admin roles | `feat/lookup-admin-roles` | Merged, [#146](https://github.com/GuiziBr/budget-manager-server/pull/146) |
+| 4 Tenancy (`user_id`) | `feat/tenancy-user-id` | Done, in review |
 | 5 Per-user envelope spend | `feat/per-user-envelope-spend` | Not started |
 | 6 Seed | `feat/auth-seed` | Not started |
 | 7 Docs | `docs/auth-implementation` | Not started |
@@ -75,23 +75,23 @@ Spec: [section 4.3](authentication.md#43-roles). PR 2 is merged, so the e2e help
 - [x] The `403` body is `{ "message": "Insufficient permissions", "error": "Forbidden", "statusCode": 403 }` (the library's message), not `"Forbidden resource"` as first specified; the spec and docs were corrected
 - [x] Keep the delete guard unscoped by user (nothing was scoped; a comment in `lock-lookup.ts` records the rule)
 - [x] Update the four controller specs (they assert the `ROLES` metadata) and the lookup docs (`bank.md`, `category.md`, `payment-type.md`, `store.md`, `api-reference.md`): `403` is implemented
-- [ ] Test that documents the unscoped delete guard: needs `user_id` (PR 4), because it creates a lookup referenced by another user's data
+- [x] Test that documents the unscoped delete guard: added in PR 4 (`test/tenancy.e2e-spec.ts`)
 - [x] E2E (`test/lookup-roles.e2e-spec.ts`): user gets 403 on lookup write and 200 on read; admin can create, update and delete; foreign origin still `403`; role read from `users.role` on every request. The `409` while another user's data references the lookup follows in PR 4
 
 ## PR 4: tenancy, `user_id` on user-owned tables (`feat/tenancy-user-id`), largest PR
 
 Spec: [section 4.2](authentication.md#42-tenancy-users-only-see-their-own-data). Consider splitting per domain if the diff is too large, keeping the migration in the first commit.
 
-- [ ] Migration: `user_id UUID NOT NULL` with FK to `users.id` on `budget_periods`, `budget_envelopes`, `expenses`, `installment_groups`, `recurring_expenses`, `incomes`; recreate `budget_periods_year_month_active_key` as partial unique `(user_id, year, month) WHERE deleted_at IS NULL`; update `schema.prisma` relations and the comment about raw-SQL indexes. No backfill: dev databases are reset
-- [ ] Controllers take the user from `@Session()` and pass `userId` down; a client-sent `userId` is ignored or rejected
-- [ ] For each domain, add `userId` to abstract and Prisma repositories and filter every query on `userId` plus `deletedAt: null`; update service, controller and all spec mocks. Order: budget-period, recurring-expense, installment-group and expense, income, budget-envelope
-- [ ] Another user's record gives `404`, never `403`
-- [ ] Ids in create/update payloads that point at user-owned rows (budget period, recurring template, installment group) are checked for ownership and reported as `404`; lookup ids stay global
-- [ ] `PrismaBudgetPeriodRepository.openPeriod`: scope the installment-group scan, recurring generation and envelope generation to the requesting user
-- [ ] `lockLookupsForShare` raw SQL stays global
-- [ ] Cross-tenant test per domain: user B cannot read, update or delete user A's record
-- [ ] Update `test/lookup-race.e2e-spec.ts` (creates rows without `user_id` today) and `prisma/seed.ts` wipe if needed
-- [ ] Update `database_schema.md` (remove "planned" on `user_id`)
+- [x] Migration: `user_id UUID NOT NULL` with FK to `users.id` on `budget_periods`, `budget_envelopes`, `expenses`, `installment_groups`, `recurring_expenses`, `incomes`; recreate `budget_periods_year_month_active_key` as partial unique `(user_id, year, month) WHERE deleted_at IS NULL`; update `schema.prisma` relations and the comment about raw-SQL indexes. No backfill: dev databases are reset
+- [x] Controllers take the user from `@Session()` and pass `userId` down; a client-sent `userId` is ignored or rejected
+- [x] For each domain, add `userId` to abstract and Prisma repositories and filter every query on `userId` plus `deletedAt: null`; update service, controller and all spec mocks. Order: budget-period, recurring-expense, installment-group and expense, income, budget-envelope
+- [x] Another user's record gives `404`, never `403`
+- [x] Ids in create/update payloads that point at user-owned rows (budget period, recurring template, installment group) are checked for ownership and reported as `404`; lookup ids stay global
+- [x] `PrismaBudgetPeriodRepository.openPeriod`: scope the installment-group scan, recurring generation and envelope generation to the requesting user
+- [x] `lockLookupsForShare` raw SQL stays global
+- [x] Cross-tenant test per domain: user B cannot read, update or delete user A's record (`test/tenancy.e2e-spec.ts`, plus the `409` unscoped lookup delete guard test that PR 3 deferred)
+- [x] Update `test/lookup-race.e2e-spec.ts`. The seed wipe needed no change; the seed scripts now set `user_id` from an existing user named by `SEED_USER_EMAIL` (interim until PR 6 creates the dev admin)
+- [x] Update `database_schema.md` (remove "planned" on `user_id`)
 
 ## PR 5: per-user envelope spend (`feat/per-user-envelope-spend`)
 

@@ -128,4 +128,6 @@ When setting up production, configure level filtering so `debug`/`verbose` are d
 - Rows reference lookups by name (e.g. `"category": "Grocery"`) and have stable ids. Installment and recurring expenses are written out explicitly in `expenses.json` and linked by id.
 - Dates are relative to the run month as `"<monthOffset>/<day>"` (e.g. `"-1/28"` = day 28 of last month, clamped to the month length). Rows in the current month assume a run around the 6th, so some "overdue" rows may not be overdue yet when seeded earlier in the month.
 
+**Owner (interim, until the auth seed PR):** every seeded row needs a `user_id`, so `npm run seed` requires `SEED_USER_EMAIL` to name an existing user (create one through the admin API, [authentication.md](authentication.md#31-user-management-admin-api)). All seeded budget data is attached to that user.
+
 **Adding a domain:** add `prisma/seed-data/<table>.json` and `prisma/seeds/<domain>.seed.ts`, then call it from `seed.ts` in foreign-key order (and add its table to the wipe).

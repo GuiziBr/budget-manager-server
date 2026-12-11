@@ -16,7 +16,7 @@ erDiagram
 
     BUDGET_PERIOD {
         uuid id PK
-        uuid user_id FK "planned"
+        uuid user_id FK
         int year
         int month
         timestamp created_at
@@ -51,7 +51,7 @@ erDiagram
 
     INSTALLMENT_GROUP {
         uuid id PK
-        uuid user_id FK "planned"
+        uuid user_id FK
         string description
         decimal amount_per_installment
         int total_installments
@@ -62,7 +62,7 @@ erDiagram
 
     RECURRING_EXPENSE {
         uuid id PK
-        uuid user_id FK "planned"
+        uuid user_id FK
         uuid category_id FK
         uuid payment_type_id FK
         uuid bank_id FK "nullable"
@@ -77,7 +77,7 @@ erDiagram
 
     EXPENSE {
         uuid id PK
-        uuid user_id FK "planned"
+        uuid user_id FK
         uuid budget_period_id FK
         uuid category_id FK
         uuid payment_type_id FK
@@ -97,7 +97,7 @@ erDiagram
 
     BUDGET_ENVELOPE {
         uuid id PK
-        uuid user_id FK "planned"
+        uuid user_id FK
         uuid budget_period_id FK
         uuid category_id FK
         decimal allocated_amount
@@ -107,7 +107,7 @@ erDiagram
 
     INCOME {
         uuid id PK
-        uuid user_id FK "planned"
+        uuid user_id FK
         uuid budget_period_id FK
         string description
         decimal amount
@@ -147,7 +147,7 @@ erDiagram
 Specified in [authentication.md](authentication.md). Better Auth also owns `sessions`, `accounts` and `verifications` (not drawn). These four tables have no `deleted_at`.
 - `role` is `user` (default) or `admin`; admins can edit the lookup tables.
 - `external_user_id` is the user's id on the external expense server (nullable; null means envelope spend is `null`).
-- `user_id` (marked "planned" in the diagram) is added `NOT NULL` to `budget_periods`, `budget_envelopes`, `expenses`, `installment_groups`, `recurring_expenses` and `incomes`. Every query is scoped by it. The one-period-per-month rule becomes unique per `(user_id, year, month)`.
+- `user_id` is `NOT NULL` (FK to `users.id`, `ON DELETE RESTRICT`, indexed) on `budget_periods`, `budget_envelopes`, `expenses`, `installment_groups`, `recurring_expenses` and `incomes`. Every query is scoped by it, and the API never returns it. The one-period-per-month rule is unique per `(user_id, year, month)` (partial index `budget_periods_user_year_month_active_key`).
 - The lookup tables (`CATEGORY`, `PAYMENT_TYPE`, `BANK`, `STORE`) are global and have no `user_id`.
 
 ### `BUDGET_PERIOD`
