@@ -19,11 +19,14 @@ export class ExpenseServerEnvelopeSpendRepository
 {
 	constructor(private readonly config: ConfigService<Env, true>) {}
 
-	async findByMonth(year: number, month: number): Promise<Map<string, number>> {
+	async findByMonth(
+		externalUserId: string,
+		year: number,
+		month: number
+	): Promise<Map<string, number>> {
 		const baseUrl = this.config.get("EXPENSE_API_URL", { infer: true })
-		const userId = this.config.get("EXPENSE_API_USER_ID", { infer: true })
 		const url = new URL(`/balance/envelopes/${year}/${month}`, baseUrl)
-		url.searchParams.set("userId", userId)
+		url.searchParams.set("userId", externalUserId)
 
 		const response = await fetch(url, {
 			headers: {

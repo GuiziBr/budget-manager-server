@@ -18,6 +18,7 @@ import type {
 } from "./entities/budget-envelope.entity"
 import { BudgetEnvelopeRepository } from "./repositories/budget-envelope.repository"
 import { EnvelopeSpendRepository } from "./repositories/envelope-spend.repository"
+import { EnvelopeSpendUserRepository } from "./repositories/envelope-spend-user.repository"
 
 // Spend of past periods is final and cached forever; current and future
 // periods can still change, so they are re-fetched after this window.
@@ -37,7 +38,8 @@ export class BudgetEnvelopeService {
 		private readonly budgetEnvelopeRepository: BudgetEnvelopeRepository,
 		private readonly budgetPeriodService: BudgetPeriodService,
 		private readonly categoryService: CategoryService,
-		private readonly envelopeSpendRepository: EnvelopeSpendRepository
+		private readonly envelopeSpendRepository: EnvelopeSpendRepository,
+		private readonly envelopeSpendUserRepository: EnvelopeSpendUserRepository
 	) {}
 
 	async findAll(
@@ -185,20 +187,27 @@ export class BudgetEnvelopeService {
 
 	/**
 	 * Adds the actual spend to each envelope. The external spend API is called
-	 * once per distinct period. When it is unavailable the spend is `null`:
-	 * the envelope list must never fail because of an outside dependency.
+	 * once per distinct period, for the user's `external_user_id`. When it is
+	 * unavailable, or the user has no mapping, the spend is `null`: the
+	 * envelope list must never fail because of an outside dependency.
 	 */
 	private async withSpend(
 		userId: string,
 		envelopes: BudgetEnvelope[]
 	): Promise<BudgetEnvelopeWithSpend[]> {
 		const periodIds = [...new Set(envelopes.map((e) => e.budgetPeriodId))]
+		const externalUserId = await this.findExternalUserId(userId)
 		const spendByPeriod = new Map<string, CachedSpend | null>()
-		await Promise.all(
-			periodIds.map(async (periodId) => {
-				spendByPeriod.set(periodId, await this.getPeriodSpend(userId, periodId))
-			})
-		)
+		if (externalUserId) {
+			await Promise.all(
+				periodIds.map(async (periodId) => {
+					spendByPeriod.set(
+						periodId,
+						await this.getPeriodSpend(userId, externalUserId, periodId)
+					)
+				})
+			)
+		}
 
 		return envelopes.map((envelope) => {
 			const spend = spendByPeriod.get(envelope.budgetPeriodId)
@@ -214,8 +223,18 @@ export class BudgetEnvelopeService {
 		})
 	}
 
+	private async findExternalUserId(userId: string): Promise<string | null> {
+		try {
+			return await this.envelopeSpendUserRepository.findExternalUserId(userId)
+		} catch (error) {
+			this.logger.error("Failed to resolve the external user id", error)
+			return null
+		}
+	}
+
 	private async getPeriodSpend(
 		userId: string,
+		externalUserId: string,
 		budgetPeriodId: string
 	): Promise<CachedSpend | null> {
 		try {
@@ -223,13 +242,16 @@ export class BudgetEnvelopeService {
 				userId,
 				budgetPeriodId
 			)
-			// Per user: spend is never shared across tenants through the cache
-			const key = `${userId}:${period.year}-${period.month}`
+			// The mapping is part of the key: changing a user's external id makes
+			// old entries unreachable, and an in-flight call for the old mapping
+			// can only be stored under the old key
+			const key = `${userId}:${externalUserId}:${period.year}-${period.month}`
 			const cached = this.spendCache.get(key)
 			if (cached && this.isCacheFresh(cached, period)) {
 				return cached
 			}
 			const amounts = await this.envelopeSpendRepository.findByMonth(
+				externalUserId,
 				period.year,
 				period.month
 			)
