@@ -89,11 +89,11 @@ describe("AdminUsersService", () => {
 			expect(createUser).not.toHaveBeenCalled()
 		})
 
-		it("maps a lost race on the email to 409", async () => {
-			internalAdapter.findUserByEmail
-				.mockResolvedValueOnce(null)
-				.mockResolvedValueOnce(rawUser)
-			createUser.mockRejectedValue(new Error("unique violation"))
+		it("maps a unique-index violation (lost race) to 409", async () => {
+			internalAdapter.findUserByEmail.mockResolvedValue(null)
+			createUser.mockRejectedValue(
+				Object.assign(new Error("wrapped"), { cause: { code: "P2002" } })
+			)
 			await expect(
 				service.create({
 					name: "Ana",
@@ -104,8 +104,9 @@ describe("AdminUsersService", () => {
 			).rejects.toBeInstanceOf(ConflictException)
 		})
 
-		it("rethrows unrelated failures", async () => {
-			internalAdapter.findUserByEmail.mockResolvedValue(null)
+		it("rethrows unrelated failures even if the user row now exists", async () => {
+			internalAdapter.findUserByEmail.mockResolvedValue(rawUser)
+			internalAdapter.findUserByEmail.mockResolvedValueOnce(null)
 			createUser.mockRejectedValue(new Error("boom"))
 			await expect(
 				service.create({

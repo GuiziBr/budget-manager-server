@@ -1,7 +1,6 @@
 import {
 	ConflictException,
 	Injectable,
-	Logger,
 	NotFoundException
 } from "@nestjs/common"
 import { AuthService } from "@thallesp/nestjs-better-auth"
@@ -35,6 +34,19 @@ type AdminApi = {
 	}): Promise<{ user: { id: string } }>
 }
 
+const PRISMA_UNIQUE_VIOLATION = "P2002"
+
+function isUniqueViolation(error: unknown): boolean {
+	let current: unknown = error
+	for (let depth = 0; depth < 5 && current; depth++) {
+		if ((current as { code?: unknown }).code === PRISMA_UNIQUE_VIOLATION) {
+			return true
+		}
+		current = (current as { cause?: unknown }).cause
+	}
+	return false
+}
+
 function toAdminUser(user: RawUser): AdminUser {
 	return {
 		id: user.id,
@@ -48,8 +60,6 @@ function toAdminUser(user: RawUser): AdminUser {
 
 @Injectable()
 export class AdminUsersService {
-	private readonly logger = new Logger(AdminUsersService.name)
-
 	constructor(
 		private readonly authService: AuthService<AppAuth>,
 		private readonly db: DatabaseService
@@ -83,14 +93,15 @@ export class AdminUsersService {
 			})
 			id = user.id
 		} catch (error) {
-			// A concurrent create with the same email passes the check above.
-			if (await ctx.internalAdapter.findUserByEmail(email)) {
+			// A concurrent create with the same email passes the check above and
+			// hits the unique index. Any other failure (for example the credential
+			// write after the user row) is not a duplicate and is preserved.
+			if (isUniqueViolation(error)) {
 				throw new ConflictException("Email already exists")
 			}
 			throw error
 		}
 
-		this.logger.log(`Admin API: created user ${id} (role ${dto.role})`)
 		return this.findOrFail(id)
 	}
 
@@ -116,9 +127,6 @@ export class AdminUsersService {
 			Object.entries(dto).filter(([, value]) => value !== undefined)
 		)
 		await ctx.internalAdapter.updateUser(id, data)
-		this.logger.log(
-			`Admin API: updated user ${id} (fields ${Object.keys(data).join(", ")})`
-		)
 		return this.findOrFail(id)
 	}
 
@@ -138,7 +146,6 @@ export class AdminUsersService {
 			})
 		}
 		await ctx.internalAdapter.deleteUserSessions(id)
-		this.logger.log(`Admin API: reset password and sessions of user ${id}`)
 	}
 
 	private async findOrFail(id: string): Promise<AdminUser> {

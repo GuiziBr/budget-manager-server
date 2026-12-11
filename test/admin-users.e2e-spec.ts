@@ -72,6 +72,19 @@ describe("admin users API", () => {
 		)
 	})
 
+	it("answers 409 to exactly one of two concurrent creates with the same email", async () => {
+		const body = {
+			name: "Race",
+			email: email("race"),
+			password: "correct-horse-1"
+		}
+		const results = await Promise.all([
+			h.admin("POST", "", body),
+			h.admin("POST", "", body)
+		])
+		expect(results.map((r) => r.status).sort()).toEqual([201, 409])
+	})
+
 	it("lists users without credentials", async () => {
 		const res = await h.admin("GET", "")
 		expect(res.status).toBe(200)

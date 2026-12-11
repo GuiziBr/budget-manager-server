@@ -7,11 +7,13 @@ import {
 	Param,
 	Patch,
 	Post,
-	UseGuards
+	UseGuards,
+	UseInterceptors
 } from "@nestjs/common"
 import { AllowAnonymous } from "@thallesp/nestjs-better-auth"
 import { ZodValidationPipe } from "@/infra/pipes/zod-validation.pipe"
 import { AdminApiKeyGuard } from "./admin-api-key.guard"
+import { AdminAuditInterceptor } from "./admin-audit.interceptor"
 import { AdminUsersService } from "./admin-users.service"
 import { adminUserParamSchema } from "./dtos/admin-user-param.dto"
 import {
@@ -31,6 +33,7 @@ import type { AdminUser } from "./entities/admin-user.entity"
 // Owner-only: no user session can call these routes, only the API key.
 @AllowAnonymous()
 @UseGuards(AdminApiKeyGuard)
+@UseInterceptors(AdminAuditInterceptor)
 @Controller("admin/users")
 export class AdminUsersController {
 	constructor(private readonly adminUsersService: AdminUsersService) {}
