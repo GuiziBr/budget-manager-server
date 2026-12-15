@@ -1,0 +1,42 @@
+[
+	{
+		"id": "b269be6c-1b95-432c-9639-ea6f6448ef13",
+		"name": "Baby",
+		"hasBudgetEnvelope": true
+	},
+	{
+		"id": "e8e82d00-f26f-41ac-8691-a80c685909ab",
+		"name": "Fuel",
+		"hasBudgetEnvelope": true
+	},
+	{
+		"id": "bd531c56-0c36-41b5-ad49-381d3f51bf5d",
+		"name": "Grocery",
+		"hasBudgetEnvelope": true
+	},
+	{
+		"id": "189755e2-afa7-43db-a945-68b412c98191",
+		"name": "Shopping",
+		"hasBudgetEnvelope": true
+	},
+	{
+		"id": "57d3385c-c73b-41c3-b2eb-82390dfcfd12",
+		"name": "Restaurant",
+		"hasBudgetEnvelope": true
+	},
+	{
+		"id": "3520788b-18de-4e40-b106-8fcf93a381b4",
+		"name": "Parking",
+		"hasBudgetEnvelope": true
+	},
+	{
+		"id": "d141197e-10d5-44ff-9614-d8938051db11",
+		"name": "Pharmacy",
+		"hasBudgetEnvelope": true
+	},
+	{
+		"id": "12f31807-a562-4d80-a993-06ce26a92eff",
+		"name": "Other",
+		"hasBudgetEnvelope": false
+	}
+]

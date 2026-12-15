@@ -1,4 +1,8 @@
-import { InternalServerErrorException, NotFoundException } from "@nestjs/common"
+import {
+	ConflictException,
+	InternalServerErrorException,
+	NotFoundException
+} from "@nestjs/common"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { CategoryService } from "./category.service"
 import type { Category } from "./entities/category.entity"
@@ -16,6 +20,7 @@ const mockCategory: Category = {
 const mockRepository: CategoryRepository = {
 	findAll: vi.fn(),
 	findById: vi.fn(),
+	findAllWithBudgetEnvelope: vi.fn(),
 	create: vi.fn(),
 	update: vi.fn(),
 	delete: vi.fn()
@@ -68,6 +73,32 @@ describe("CategoryService", () => {
 		})
 	})
 
+	describe("findAllWithBudgetEnvelope", () => {
+		it("should return only envelope categories", async () => {
+			vi.mocked(mockRepository.findAllWithBudgetEnvelope).mockResolvedValue([
+				mockCategory
+			])
+			const result = await service.findAllWithBudgetEnvelope()
+			expect(result).toEqual([mockCategory])
+			expect(mockRepository.findAllWithBudgetEnvelope).toHaveBeenCalledOnce()
+		})
+
+		it("should return an empty array when no envelope categories exist", async () => {
+			vi.mocked(mockRepository.findAllWithBudgetEnvelope).mockResolvedValue([])
+			const result = await service.findAllWithBudgetEnvelope()
+			expect(result).toEqual([])
+		})
+
+		it("should throw InternalServerErrorException on unexpected error", async () => {
+			vi.mocked(mockRepository.findAllWithBudgetEnvelope).mockRejectedValue(
+				new Error("DB down")
+			)
+			await expect(service.findAllWithBudgetEnvelope()).rejects.toThrow(
+				InternalServerErrorException
+			)
+		})
+	})
+
 	describe("create", () => {
 		it("should create and return a category", async () => {
 			const dto = { name: "Groceries", hasBudgetEnvelope: true }
@@ -75,6 +106,15 @@ describe("CategoryService", () => {
 			const result = await service.create(dto)
 			expect(result).toEqual(mockCategory)
 			expect(mockRepository.create).toHaveBeenCalledWith(dto)
+		})
+
+		it("should propagate ConflictException when repository throws it (duplicate name)", async () => {
+			vi.mocked(mockRepository.create).mockRejectedValue(
+				new ConflictException("A category named 'Groceries' already exists")
+			)
+			await expect(
+				service.create({ name: "Groceries", hasBudgetEnvelope: true })
+			).rejects.toThrow(ConflictException)
 		})
 
 		it("should throw InternalServerErrorException on unexpected error", async () => {
@@ -117,7 +157,21 @@ describe("CategoryService", () => {
 			vi.mocked(mockRepository.findById).mockResolvedValue(mockCategory)
 			vi.mocked(mockRepository.delete).mockResolvedValue(undefined)
 			await service.delete("uuid-1")
-			expect(mockRepository.delete).toHaveBeenCalledWith("uuid-1")
+			expect(mockRepository.delete).toHaveBeenCalledWith(
+				"uuid-1",
+				expect.any(Number),
+				expect.any(Number)
+			)
+		})
+
+		it("should throw ConflictException when category has active references", async () => {
+			vi.mocked(mockRepository.findById).mockResolvedValue(mockCategory)
+			vi.mocked(mockRepository.delete).mockRejectedValue(
+				new ConflictException("referenced by budget envelopes")
+			)
+			const result = service.delete("uuid-1")
+			await expect(result).rejects.toThrow(ConflictException)
+			await expect(result).rejects.toThrow(/budget envelopes/)
 		})
 
 		it("should throw NotFoundException when category not found", async () => {

@@ -5,8 +5,8 @@ import {
 	Logger,
 	NotFoundException
 } from "@nestjs/common"
-import type { CreateCategoryDto } from "./dtos/create-category.dto"
-import type { UpdateCategoryDto } from "./dtos/update-category.dto"
+import type { CreateCategoryDTO } from "./dtos/create-category.dto"
+import type { UpdateCategoryDTO } from "./dtos/update-category.dto"
 import type { Category } from "./entities/category.entity"
 import { CategoryRepository } from "./repositories/category.repository"
 
@@ -41,21 +41,34 @@ export class CategoryService {
 		}
 	}
 
-	async create(dto: CreateCategoryDto): Promise<Category> {
-		this.logger.debug(`Creating category: ${dto.name}`)
+	async findAllWithBudgetEnvelope(): Promise<Category[]> {
+		this.logger.debug("Fetching all envelope categories")
 		try {
-			return await this.categoryRepository.create(dto)
+			return await this.categoryRepository.findAllWithBudgetEnvelope()
 		} catch (error) {
+			this.logger.error("Failed to fetch envelope categories", error)
+			throw new InternalServerErrorException()
+		}
+	}
+
+	async create(dto: CreateCategoryDTO): Promise<Category> {
+		try {
+			const category = await this.categoryRepository.create(dto)
+			this.logger.log(`Created category ${category.id}`)
+			return category
+		} catch (error) {
+			if (error instanceof HttpException) throw error
 			this.logger.error("Failed to create category", error)
 			throw new InternalServerErrorException()
 		}
 	}
 
-	async update(id: string, dto: UpdateCategoryDto): Promise<Category> {
-		this.logger.debug(`Updating category with id: ${id}`)
+	async update(id: string, dto: UpdateCategoryDTO): Promise<Category> {
 		try {
 			await this.findById(id)
-			return await this.categoryRepository.update(id, dto)
+			const category = await this.categoryRepository.update(id, dto)
+			this.logger.log(`Updated category ${id}`)
+			return category
 		} catch (error) {
 			if (error instanceof HttpException) throw error
 			this.logger.error(`Failed to update category with id: ${id}`, error)
@@ -64,10 +77,15 @@ export class CategoryService {
 	}
 
 	async delete(id: string): Promise<void> {
-		this.logger.debug(`Deleting category with id: ${id}`)
 		try {
 			await this.findById(id)
-			return await this.categoryRepository.delete(id)
+			const now = new Date()
+			await this.categoryRepository.delete(
+				id,
+				now.getUTCFullYear(),
+				now.getUTCMonth() + 1
+			)
+			this.logger.log(`Deleted category ${id}`)
 		} catch (error) {
 			if (error instanceof HttpException) throw error
 			this.logger.error(`Failed to delete category with id: ${id}`, error)

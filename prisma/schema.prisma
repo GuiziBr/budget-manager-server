@@ -11,133 +11,148 @@ datasource db {
 }
 
 model BudgetPeriod {
-  id        String    @id @default(uuid())
+  id        String    @id @default(uuid()) @db.Uuid
   year      Int
   month     Int
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
-  deletedAt DateTime? @map("deleted_at")
+  userId    String    @map("user_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  expenses       Expense[]
-  incomes        Income[]
+  expenses        Expense[]
+  incomes         Income[]
   budgetEnvelopes BudgetEnvelope[]
+  user            User             @relation(fields: [userId], references: [id])
 
-  // Uniqueness enforced via partial index in migration (WHERE deleted_at IS NULL)
+  @@index([userId])
+  // Uniqueness per (user_id, year, month) enforced via partial index in migration (WHERE deleted_at IS NULL)
   @@map("budget_periods")
 }
 
 model Category {
-  id               String    @id @default(uuid())
-  name             String
-  hasBudgetEnvelope Boolean  @default(false) @map("has_budget_envelope")
-  createdAt        DateTime  @default(now()) @map("created_at")
-  updatedAt        DateTime  @updatedAt @map("updated_at")
-  deletedAt        DateTime? @map("deleted_at")
+  id                String    @id @default(uuid()) @db.Uuid
+  name              String
+  hasBudgetEnvelope Boolean   @default(false) @map("has_budget_envelope")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   expenses          Expense[]
   recurringExpenses RecurringExpense[]
   budgetEnvelopes   BudgetEnvelope[]
 
+  // Case-insensitive name uniqueness enforced via partial index on lower(name) in migration (WHERE deleted_at IS NULL)
   @@map("categories")
 }
 
 model PaymentType {
-  id           String    @id @default(uuid())
+  id           String    @id @default(uuid()) @db.Uuid
   name         String
   hasStatement Boolean   @default(false) @map("has_statement")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
-  deletedAt    DateTime? @map("deleted_at")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   expenses          Expense[]
   recurringExpenses RecurringExpense[]
 
+  // Case-insensitive name uniqueness enforced via partial index on lower(name) in migration (WHERE deleted_at IS NULL)
   @@map("payment_types")
 }
 
 model Bank {
-  id        String    @id @default(uuid())
+  id        String    @id @default(uuid()) @db.Uuid
   name      String
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
-  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   expenses          Expense[]
   recurringExpenses RecurringExpense[]
 
+  // Case-insensitive name uniqueness enforced via partial index on lower(name) in migration (WHERE deleted_at IS NULL)
   @@map("banks")
 }
 
 model Store {
-  id        String    @id @default(uuid())
+  id        String    @id @default(uuid()) @db.Uuid
   name      String
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
-  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   expenses          Expense[]
   recurringExpenses RecurringExpense[]
 
+  // Case-insensitive name uniqueness enforced via partial index on lower(name) in migration (WHERE deleted_at IS NULL)
   @@map("stores")
 }
 
 model InstallmentGroup {
-  id                   String    @id @default(uuid())
+  id                   String    @id @default(uuid()) @db.Uuid
   description          String
   amountPerInstallment Decimal   @map("amount_per_installment") @db.Decimal(10, 2)
   totalInstallments    Int       @map("total_installments")
   paymentIntervalDays  Int       @map("payment_interval_days")
-  firstPurchaseDate    DateTime  @map("first_purchase_date") @db.Date
-  createdAt            DateTime  @default(now()) @map("created_at")
-  updatedAt            DateTime  @updatedAt @map("updated_at")
-  deletedAt            DateTime? @map("deleted_at")
+  firstPurchasedAt     DateTime  @map("first_purchased_at") @db.Date
+  userId               String    @map("user_id") @db.Uuid
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt            DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   expenses Expense[]
+  user     User      @relation(fields: [userId], references: [id])
 
+  @@index([userId])
   @@map("installment_groups")
 }
 
 model RecurringExpense {
-  id            String    @id @default(uuid())
-  categoryId    String    @map("category_id")
-  paymentTypeId String    @map("payment_type_id")
-  bankId        String?   @map("bank_id")
-  storeId       String?   @map("store_id")
-  description   String
-  amount        Decimal   @db.Decimal(10, 2)
-  startedAt     DateTime  @map("started_at") @db.Date
-  cancelledAt   DateTime? @map("cancelled_at") @db.Date
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
-  deletedAt     DateTime? @map("deleted_at")
+  id                String    @id @default(uuid()) @db.Uuid
+  categoryId        String    @map("category_id") @db.Uuid
+  paymentTypeId     String    @map("payment_type_id") @db.Uuid
+  bankId            String?   @map("bank_id") @db.Uuid
+  storeId           String?   @map("store_id") @db.Uuid
+  description       String
+  amount            Decimal   @db.Decimal(10, 2)
+  startedAt         DateTime  @map("started_at") @db.Date
+  cancelledAt       DateTime? @map("cancelled_at") @db.Date
+  monthsAlreadyPaid Int       @default(0) @map("months_already_paid")
+  userId            String    @map("user_id") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   category    Category    @relation(fields: [categoryId], references: [id])
   paymentType PaymentType @relation(fields: [paymentTypeId], references: [id])
   bank        Bank?       @relation(fields: [bankId], references: [id])
   store       Store?      @relation(fields: [storeId], references: [id])
   expenses    Expense[]
+  user        User        @relation(fields: [userId], references: [id])
 
+  @@index([userId])
   @@map("recurring_expenses")
 }
 
 model Expense {
-  id                 String    @id @default(uuid())
-  budgetPeriodId     String    @map("budget_period_id")
-  categoryId         String    @map("category_id")
-  paymentTypeId      String    @map("payment_type_id")
-  bankId             String?   @map("bank_id")
-  storeId            String?   @map("store_id")
-  installmentGroupId String?   @map("installment_group_id")
-  recurringExpenseId String?   @map("recurring_expense_id")
+  id                 String    @id @default(uuid()) @db.Uuid
+  budgetPeriodId     String    @map("budget_period_id") @db.Uuid
+  categoryId         String    @map("category_id") @db.Uuid
+  paymentTypeId      String    @map("payment_type_id") @db.Uuid
+  bankId             String?   @map("bank_id") @db.Uuid
+  storeId            String?   @map("store_id") @db.Uuid
+  installmentGroupId String?   @map("installment_group_id") @db.Uuid
+  recurringExpenseId String?   @map("recurring_expense_id") @db.Uuid
   description        String
   installmentNumber  Int?      @map("installment_number")
-  purchaseDate       DateTime? @map("purchase_date") @db.Date
-  dueDate            DateTime? @map("due_date") @db.Date
-  paidDate           DateTime? @map("paid_date") @db.Date
+  purchasedAt        DateTime? @map("purchased_at") @db.Date
+  dueAt              DateTime? @map("due_at") @db.Date
+  paidAt             DateTime? @map("paid_at") @db.Date
   amount             Decimal   @db.Decimal(10, 2)
-  createdAt          DateTime  @default(now()) @map("created_at")
-  updatedAt          DateTime  @updatedAt @map("updated_at")
-  deletedAt          DateTime? @map("deleted_at")
+  userId             String    @map("user_id") @db.Uuid
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   budgetPeriod     BudgetPeriod      @relation(fields: [budgetPeriodId], references: [id])
   category         Category          @relation(fields: [categoryId], references: [id])
@@ -146,38 +161,125 @@ model Expense {
   store            Store?            @relation(fields: [storeId], references: [id])
   installmentGroup InstallmentGroup? @relation(fields: [installmentGroupId], references: [id])
   recurringExpense RecurringExpense? @relation(fields: [recurringExpenseId], references: [id])
+  user             User              @relation(fields: [userId], references: [id])
 
+  @@index([userId])
   @@map("expenses")
 }
 
 model BudgetEnvelope {
-  id              String    @id @default(uuid())
-  budgetPeriodId  String    @map("budget_period_id")
-  categoryId      String    @map("category_id")
+  id              String    @id @default(uuid()) @db.Uuid
+  budgetPeriodId  String    @map("budget_period_id") @db.Uuid
+  categoryId      String    @map("category_id") @db.Uuid
   allocatedAmount Decimal   @map("allocated_amount") @db.Decimal(10, 2)
-  createdAt       DateTime  @default(now()) @map("created_at")
-  updatedAt       DateTime  @updatedAt @map("updated_at")
-  deletedAt       DateTime? @map("deleted_at")
+  userId          String    @map("user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   budgetPeriod BudgetPeriod @relation(fields: [budgetPeriodId], references: [id])
   category     Category     @relation(fields: [categoryId], references: [id])
+  user         User         @relation(fields: [userId], references: [id])
 
+  @@index([userId])
   // Uniqueness enforced via partial index in migration (WHERE deleted_at IS NULL)
   @@map("budget_envelopes")
 }
 
 model Income {
-  id             String    @id @default(uuid())
-  budgetPeriodId String    @map("budget_period_id")
+  id             String    @id @default(uuid()) @db.Uuid
+  budgetPeriodId String    @map("budget_period_id") @db.Uuid
   description    String
   amount         Decimal   @db.Decimal(10, 2)
   isSalary       Boolean   @default(false) @map("is_salary")
-  receivedDate   DateTime? @map("received_date") @db.Date
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
-  deletedAt      DateTime? @map("deleted_at")
+  receivedAt     DateTime? @map("received_at") @db.Date
+  userId         String    @map("user_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   budgetPeriod BudgetPeriod @relation(fields: [budgetPeriodId], references: [id])
+  user         User         @relation(fields: [userId], references: [id])
 
+  @@index([userId])
   @@map("incomes")
+}
+
+// Better Auth tables. Exception to the soft-delete rule: managed by the
+// library, no deletedAt. Foreign keys cascade from users.
+model User {
+  id             String    @id @default(uuid()) @db.Uuid
+  name           String
+  email          String    @unique
+  emailVerified  Boolean   @default(false) @map("email_verified")
+  image          String?
+  role           String    @default("user")
+  banned         Boolean   @default(false)
+  banReason      String?   @map("ban_reason")
+  banExpires     DateTime? @map("ban_expires") @db.Timestamptz(3)
+  externalUserId String?   @map("external_user_id")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions Session[]
+  accounts Account[]
+
+  budgetPeriods     BudgetPeriod[]
+  budgetEnvelopes   BudgetEnvelope[]
+  expenses          Expense[]
+  installmentGroups InstallmentGroup[]
+  recurringExpenses RecurringExpense[]
+  incomes           Income[]
+
+  @@map("users")
+}
+
+model Session {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  token          String   @unique
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(3)
+  ipAddress      String?  @map("ip_address")
+  userAgent      String?  @map("user_agent")
+  impersonatedBy String?  @map("impersonated_by")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Account {
+  id                    String    @id @default(uuid()) @db.Uuid
+  userId                String    @map("user_id") @db.Uuid
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(3)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(3)
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id @default(uuid()) @db.Uuid
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([identifier])
+  @@map("verifications")
 }

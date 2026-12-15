@@ -7,20 +7,47 @@ on:
     branches: [development]
 
 jobs:
-  unit-tests:
+  tests:
     name: Build & Test
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16.2-alpine3.19
+        env:
+          POSTGRES_USER: admin
+          POSTGRES_PASSWORD: admin
+          POSTGRES_DB: postgres
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U admin"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     env:
       PORT: 3000
       DATABASE_URL: postgresql://admin:admin@budget-manager-db:5432/expenses?schema=public
+      EXPENSE_API_URL: http://localhost:4000
+      EXPENSE_API_KEY: ci-api-key
+      BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
+      BETTER_AUTH_URL: http://localhost:3001
+      FRONTEND_ORIGIN: http://localhost:3001
+      ADMIN_API_KEY: ci-admin-api-key-fedcba9876543210zz
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
+      - name: Secret Scanning
+        uses: trufflesecurity/trufflehog@v3.100.1
+        with:
+          extra_args: --only-verified
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -36,3 +63,15 @@ jobs:
 
       - name: Unit tests
         run: npm run test:cov
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: ignore
+          
+      - name: Integration tests (real Postgres)
+        run: npm run test:e2e
+
