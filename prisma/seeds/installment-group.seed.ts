@@ -6,7 +6,10 @@ import {
 	type SeedContext
 } from "./helpers"
 
-export async function seedInstallmentGroups(db: Db, { userId }: SeedContext) {
+export async function seedInstallmentGroups(
+	db: Db,
+	{ userId, idFor }: SeedContext
+) {
 	const rows = loadJson<{
 		id: string
 		description: string
@@ -18,6 +21,7 @@ export async function seedInstallmentGroups(db: Db, { userId }: SeedContext) {
 	await db.installmentGroup.createMany({
 		data: rows.map((g) => ({
 			...g,
+			id: idFor(g.id),
 			userId,
 			firstPurchasedAt: resolveDate(g.firstPurchasedAt)
 		}))

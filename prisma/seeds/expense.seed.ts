@@ -9,7 +9,7 @@ import {
 // One-time, installment and recurring-generated expenses (linked by id in the JSON).
 export async function seedExpenses(
 	db: Db,
-	{ ref, periodId, userId }: SeedContext
+	{ ref, periodId, userId, idFor }: SeedContext
 ) {
 	const rows = loadJson<{
 		id: string
@@ -31,7 +31,7 @@ export async function seedExpenses(
 	await db.expense.createMany({
 		data: rows.map((e) => ({
 			userId,
-			id: e.id,
+			id: idFor(e.id),
 			budgetPeriodId: periodId(e.period),
 			description: e.description,
 			amount: e.amount,
@@ -39,9 +39,9 @@ export async function seedExpenses(
 			paymentTypeId: ref.paymentType(e.paymentType, true),
 			bankId: ref.bank(e.bank),
 			storeId: ref.store(e.store),
-			installmentGroupId: e.installmentGroupId,
+			installmentGroupId: e.installmentGroupId && idFor(e.installmentGroupId),
 			installmentNumber: e.installmentNumber,
-			recurringExpenseId: e.recurringExpenseId,
+			recurringExpenseId: e.recurringExpenseId && idFor(e.recurringExpenseId),
 			purchasedAt: optionalDate(e.purchasedAt),
 			dueAt: optionalDate(e.dueAt),
 			paidAt: optionalDate(e.paidAt),

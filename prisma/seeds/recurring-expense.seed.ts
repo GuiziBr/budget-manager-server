@@ -9,7 +9,7 @@ import {
 
 export async function seedRecurringExpenses(
 	db: Db,
-	{ ref, userId }: SeedContext
+	{ ref, userId, idFor }: SeedContext
 ) {
 	const rows = loadJson<{
 		id: string
@@ -26,7 +26,7 @@ export async function seedRecurringExpenses(
 	await db.recurringExpense.createMany({
 		data: rows.map((r) => ({
 			userId,
-			id: r.id,
+			id: idFor(r.id),
 			description: r.description,
 			amount: r.amount,
 			categoryId: ref.category(r.category, true),

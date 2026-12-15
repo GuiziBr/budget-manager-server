@@ -184,7 +184,7 @@ Each user has an optional `users.external_user_id` (nullable string, stored as a
 ### 4.5 Seed data
 
 - Lookup seed rows stay global and unchanged.
-- The dev seed script creates **one dev-only admin user** (credentials from the seed environment, documented next to the seed script) and attaches all seeded budget data to it. It keeps refusing to run when `NODE_ENV=production`.
+- The dev seed script creates **one dev-only admin user** (credentials from the seed environment, documented next to the seed script) and attaches all seeded budget data to it. When `SEED_REGULAR_USER_EMAIL` / `SEED_REGULAR_USER_PASSWORD` are set it also creates a **regular user** (role `user`) that owns its own identical copy of the data (row ids are derived per user). It keeps refusing to run when `NODE_ENV=production`.
 - Existing dev data has no owner. Since the application is **not in production yet, there is no backfill**: development databases are reset and re-seeded when the `user_id` migration is applied (the migration adds `user_id NOT NULL` to empty tables).
 
 ### 4.6 Better Auth tables and soft delete
