@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { CLIENT_IP_HEADER, setClientIp } from "./client-ip.middleware"
 
 function run(headers: Record<string, string>, remoteAddress?: string) {
@@ -33,5 +33,30 @@ describe("setClientIp", () => {
 		const { req, next } = run({ [CLIENT_IP_HEADER]: "1.2.3.4" })
 		expect(req.headers[CLIENT_IP_HEADER]).toBeUndefined()
 		expect(next).toHaveBeenCalledOnce()
+	})
+
+	describe("on Vercel", () => {
+		afterEach(() => vi.unstubAllEnvs())
+
+		it("should use x-vercel-forwarded-for instead of the local peer", () => {
+			vi.stubEnv("VERCEL", "1")
+			const { req } = run(
+				{ "x-vercel-forwarded-for": "198.51.100.9" },
+				"127.0.0.1"
+			)
+			expect(req.headers[CLIENT_IP_HEADER]).toBe("198.51.100.9")
+		})
+
+		it("should fall back to the peer when the header is missing", () => {
+			vi.stubEnv("VERCEL", "1")
+			const { req } = run({}, "127.0.0.1")
+			expect(req.headers[CLIENT_IP_HEADER]).toBe("127.0.0.1")
+		})
+
+		it("should still ignore x-forwarded-for", () => {
+			vi.stubEnv("VERCEL", "1")
+			const { req } = run({ "x-forwarded-for": "1.2.3.4" }, "127.0.0.1")
+			expect(req.headers[CLIENT_IP_HEADER]).toBe("127.0.0.1")
+		})
 	})
 })
