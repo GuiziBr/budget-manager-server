@@ -7,6 +7,8 @@
   "license": "UNLICENSED",
   "scripts": {
     "build": "nest build",
+    "build:vercel": "node scripts/build-vercel.js",
+    "vercel-build": "prisma generate && prisma migrate deploy && npm run build:vercel",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
@@ -69,6 +71,6 @@
     "webpack-node-externals": "^3.0.0"
   },
   "engines": {
-    "node": ">=24"
+    "node": "24.x"
   }
 }
