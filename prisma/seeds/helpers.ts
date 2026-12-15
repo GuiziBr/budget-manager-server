@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { Prisma } from "@prisma/client"
@@ -60,10 +61,32 @@ export type LookupRefs = {
 	store: ReturnType<typeof byName>
 }
 
+// Fixed namespace for the deterministic per-user ids below.
+const SEED_ID_NAMESPACE = "6f1d3c52-8b0e-4a77-9a41-2c5e7d9b1f08"
+
+// Deterministic UUIDv5 of (userId, fixtureId): the same fixture row gets a
+// distinct, stable primary key for each seeded user.
+export function scopedId(userId: string, fixtureId: string) {
+	const bytes = createHash("sha1")
+		.update(Buffer.from(SEED_ID_NAMESPACE.replace(/-/g, ""), "hex"))
+		.update(`${userId}:${fixtureId}`)
+		.digest()
+		.subarray(0, 16)
+	bytes[6] = (bytes[6] & 0x0f) | 0x50
+	bytes[8] = (bytes[8] & 0x3f) | 0x80
+	const h = bytes.toString("hex")
+	return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
+}
+
+// Maps a fixture id to the primary key used for one user's copy of the row.
+export type IdFor = (fixtureId: string) => string
+
 // Shared between the transactional seeds.
 export type SeedContext = {
 	// Owner of every seeded transactional row
 	userId: string
+	// Fixture id -> this user's row id (identity for the primary user)
+	idFor: IdFor
 	ref: LookupRefs
 	periodId: (monthOffset: number) => string
 }

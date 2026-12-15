@@ -11,7 +11,7 @@ Every budget and lookup endpoint needs a signed-in user: without a session cooki
 3. **Sign in:** `POST {{base_url}}/api/auth/sign-in/email` with `{ "email": "...", "password": "..." }`. Expected `200`; Postman's cookie jar stores `better-auth.session_token` and sends it on later requests. Postman sends no `Origin` header, which the server accepts. If you add one, it must equal `FRONTEND_ORIGIN`.
 4. `GET {{base_url}}/api/auth/get-session` returns the session and user (`role`, never `externalUserId`). `POST {{base_url}}/api/auth/sign-out` ends it.
 
-The seeded user has role `admin`, so the lookup writes in Step 2 work. To test as a plain user, create a second user (role defaults to `user`) and sign in as them (Postman keeps one session per cookie jar, so clear cookies between users).
+The seeded user has role `admin`, so the lookup writes in Step 2 work. To test as a plain user, sign in as the seeded regular user (`SEED_REGULAR_USER_EMAIL`, role `user`, same data as the admin) or create another user (role defaults to `user`) (Postman keeps one session per cookie jar, so clear cookies between users).
 
 ### Auth scenarios
 

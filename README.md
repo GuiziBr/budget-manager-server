@@ -62,6 +62,7 @@ Copy `.env.example` to `.env` and adjust the variables:
 | `FRONTEND_ORIGIN` | The only origin allowed to call the API (CORS, trusted origin, CSRF origin check) | `http://localhost:3001` |
 | `ADMIN_API_KEY` | Secret for the owner's `/admin/users` API (`x-admin-api-key`). At least 32 random characters, different from `BETTER_AUTH_SECRET`. Server-side only | |
 | `SEED_USER_EMAIL`, `SEED_USER_PASSWORD`, `SEED_USER_NAME` | Seed only: the dev admin user the seed creates and attaches all seeded data to (`SEED_USER_NAME` is optional, default `Dev Admin`) | `dev@example.com` |
+| `SEED_REGULAR_USER_EMAIL`, `SEED_REGULAR_USER_PASSWORD`, `SEED_REGULAR_USER_NAME` | Seed only, optional (set email and password together): a second dev user with role `user` that owns its own identical copy of the seeded data (`SEED_REGULAR_USER_NAME` default `Dev User`) | `user@example.com` |
 
 See `.env.example` for a complete template. The seed refuses to run when `NODE_ENV=production`.
 
@@ -86,7 +87,7 @@ Every budget and lookup endpoint requires a signed-in user, and each user sees o
   Also available: `GET /admin/users`, `PATCH /admin/users/:id` (name, role, `externalUserId`) and `PATCH /admin/users/:id/password` (reset, signs the user out everywhere).
 - **Roles:** `user` (default) and `admin`. Admins additionally create, update and delete the shared lookup tables (categories, payment types, banks, stores); everyone else gets `403` on those writes.
 - **Expense server mapping:** set a user's `externalUserId` through the admin API so envelope spend uses that user's data on the expense server. Without it, `spentAmount` is `null`.
-- **Local development:** the seed (`npm run seed` or `npm run docker:seed`) creates a dev admin from `SEED_USER_EMAIL` / `SEED_USER_PASSWORD` and attaches all seeded data to it. Sign in with `POST /api/auth/sign-in/email`. Development databases are reset, not migrated, when `user_id` was introduced.
+- **Local development:** the seed (`npm run seed` or `npm run docker:seed`) creates a dev admin from `SEED_USER_EMAIL` / `SEED_USER_PASSWORD` and attaches all seeded data to it; with `SEED_REGULAR_USER_EMAIL` / `SEED_REGULAR_USER_PASSWORD` set it also creates a plain `user` with an identical copy of the data. Sign in with `POST /api/auth/sign-in/email`. Development databases are reset, not migrated, when `user_id` was introduced.
 
 ---
 
