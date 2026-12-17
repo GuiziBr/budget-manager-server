@@ -102,7 +102,11 @@ Every budget and lookup endpoint requires a signed-in user, and each user sees o
 | `npm run test` | Run unit tests with Vitest |
 | `npm run test:watch` | Run tests in watch mode |
 | `npm run test:cov` | Generate coverage report |
-| `npm run test:e2e` | Run end-to-end tests |
+| `npm run test:e2e` | Run integration tests against the database in `DATABASE_URL_TEST` |
+| `npm run test:e2e:local` | Start a throwaway test Postgres, run the integration tests, tear it down |
+| `npm run test:e2e:cov` | Integration tests with coverage (`coverage-e2e/`, includes Prisma repositories); uses `DATABASE_URL_TEST` |
+| `npm run test:e2e:cov:local` | Same, against a throwaway test Postgres that is started and removed for you |
+| `npm run test:e2e:db:up` / `test:e2e:db:down` | Start / remove the throwaway test Postgres only |
 | `npm run migrate` | Run Prisma migrations locally |
 | `npm run docker:up` | Start the full environment with Docker Compose |
 | `npm run docker:build` | Rebuild and start Docker containers |
@@ -140,5 +144,24 @@ npm run test:watch
 # Generate coverage report
 npm run test:cov
 ```
+
+### Integration tests
+
+`test/*.e2e-spec.ts` boot the real `AppModule` and call it over HTTP against a real
+PostgreSQL. One command does everything (database in Docker, port 5434, in-memory
+storage, removed afterwards):
+
+```bash
+npm run test:e2e:local
+```
+
+To keep the database up between runs: `npm run test:e2e:db:up`, then
+`DATABASE_URL_TEST="postgresql://admin:admin@localhost:5434/budget_manager_test?schema=public" npm run test:e2e`.
+The suite creates `budget_manager_test`, applies the migrations and refuses to run
+against a database whose name does not contain `test`. It never uses `DATABASE_URL`.
+
+Each spec creates its own users and fixtures (named with a per-run id, removed when
+the spec ends), so it needs no seed data and can be re-run on the same database.
+Dates are relative to the current month, so the suite does not depend on the day it runs.
 
 ---

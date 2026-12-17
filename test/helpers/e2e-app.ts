@@ -99,3 +99,63 @@ export async function cleanup(server: Server) {
 		where: { email: { endsWith: `-${run}@e2e.test` } }
 	})
 }
+
+export const PASSWORD = "correct-horse-1"
+
+// Creates a user through the admin API and signs in; returns the session cookie.
+export async function signedIn(
+	h: ReturnType<typeof api>,
+	name: string,
+	role: "user" | "admin"
+) {
+	const mail = email(name)
+	const created = await h.admin("POST", "", {
+		name,
+		email: mail,
+		password: PASSWORD,
+		role
+	})
+	if (created.status !== 201) {
+		throw new Error(`could not create ${name}: ${created.status}`)
+	}
+	const res = await h.signIn(mail, PASSWORD)
+	if (res.status !== 200) throw new Error(`could not sign in ${name}`)
+	return cookieOf(res)
+}
+
+// Sends requests as the owner of `cookie`, parsing nothing.
+export function as(h: ReturnType<typeof api>, cookie: string) {
+	return (method: string, path: string, body?: unknown) =>
+		h.call(method, path, { key: null, cookie, body })
+}
+
+// Reads a JSON body; tests narrow the shape with the type argument.
+// biome-ignore lint/suspicious/noExplicitAny: tests read ad-hoc response fields
+export async function body<T = Record<string, any>>(res: Response) {
+	return (await res.json()) as T
+}
+
+// Lookup names carry the run id so concurrent or leftover runs never collide
+// and `purge` can find what this run created.
+export const name = (label: string) => `${label} ${run}`
+
+// Removes everything this run created, children first. Users and their
+// budget rows are matched by the run's e-mail suffix, lookups by name suffix.
+export async function purge(server: Server) {
+	const { DatabaseService } = await import("@/infra/database/database.service")
+	const db = server.app.get(DatabaseService)
+	const where = { user: { email: { endsWith: `-${run}@e2e.test` } } }
+	await db.expense.deleteMany({ where })
+	await db.budgetEnvelope.deleteMany({ where })
+	await db.income.deleteMany({ where })
+	await db.recurringExpense.deleteMany({ where })
+	await db.installmentGroup.deleteMany({ where })
+	await db.budgetPeriod.deleteMany({ where })
+	const byName = { where: { name: { endsWith: run } } }
+	await db.category.deleteMany(byName)
+	await db.paymentType.deleteMany(byName)
+	await db.bank.deleteMany(byName)
+	await db.store.deleteMany(byName)
+	await cleanup(server)
+	await server.app.close()
+}
