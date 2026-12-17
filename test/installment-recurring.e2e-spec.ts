@@ -29,7 +29,13 @@ describe("installment groups and recurring expenses", () => {
 	let currentPeriod: string
 	const now = new Date()
 	const { year, month } = ym(now)
-	const firstOfMonth = new Date(Date.UTC(year, month - 1, 1))
+	// Read at request time: the API validates against the clock when it handles
+	// the request, so a value captured when the suite started could be stale
+	// after a UTC month rollover.
+	const firstOfMonth = () => {
+		const d = new Date()
+		return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))
+	}
 	const monthStart = (offset: number) =>
 		new Date(Date.UTC(year, month - 1 + offset, 1))
 
@@ -250,7 +256,9 @@ describe("installment groups and recurring expenses", () => {
 			expect((await patch({})).status).toBe(400)
 			expect((await patch({ amount: 0 })).status).toBe(400)
 			expect((await patch({ monthsAlreadyPaid: -1 })).status).toBe(400)
-			const early = await patch({ cancelledAt: iso(addDays(firstOfMonth, -1)) })
+			const early = await patch({
+				cancelledAt: iso(addDays(firstOfMonth(), -1))
+			})
 			expect(early.status).toBe(400)
 			expect(JSON.stringify(await body(early))).toContain(
 				"cancelledAt must be on or after the first day of the current month"
@@ -258,17 +266,16 @@ describe("installment groups and recurring expenses", () => {
 		})
 
 		it("stops copying after cancellation and resumes after reactivation", async () => {
+			const cancelDate = iso(firstOfMonth())
 			const cancelled = await user(
 				"PATCH",
 				`/recurring-expenses/${templateId}`,
 				{
-					cancelledAt: iso(firstOfMonth)
+					cancelledAt: cancelDate
 				}
 			)
 			expect(cancelled.status).toBe(200)
-			expect((await body(cancelled)).cancelledAt.slice(0, 10)).toBe(
-				iso(firstOfMonth)
-			)
+			expect((await body(cancelled)).cancelledAt.slice(0, 10)).toBe(cancelDate)
 
 			// months far enough ahead that the installment setup has not opened them
 			const next = ym(monthStart(3))
