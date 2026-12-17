@@ -107,6 +107,8 @@ Every budget and lookup endpoint requires a signed-in user, and each user sees o
 | `npm run test:e2e:cov` | Integration tests with coverage (`coverage-e2e/`, includes Prisma repositories); uses `DATABASE_URL_TEST` |
 | `npm run test:e2e:cov:local` | Same, against a throwaway test Postgres that is started and removed for you |
 | `npm run test:e2e:db:up` / `test:e2e:db:down` | Start / remove the throwaway test Postgres only |
+| `npm run smoke:local` | Build the app, start it on a throwaway Postgres and run the smoke tests against it |
+| `npm run smoke` | Run the smoke tests against a running server (`SMOKE_BASE_URL`, `ADMIN_API_KEY`, `SMOKE_ORIGIN`) |
 | `npm run migrate` | Run Prisma migrations locally |
 | `npm run docker:up` | Start the full environment with Docker Compose |
 | `npm run docker:build` | Rebuild and start Docker containers |
@@ -163,5 +165,35 @@ against a database whose name does not contain `test`. It never uses `DATABASE_U
 Each spec creates its own users and fixtures (named with a per-run id, removed when
 the spec ends), so it needs no seed data and can be re-run on the same database.
 Dates are relative to the current month, so the suite does not depend on the day it runs.
+
+### Smoke tests
+
+`test/smoke/` is a short black-box check that a running instance is alive and its
+main flows work: `GET /health`, a `401` without a session, every list endpoint, a
+bank create/read/update/delete round trip, opening a period and adding then
+removing an expense, plus one `400` and one `404`. It imports no app code and needs
+no database access.
+
+```bash
+npm run smoke:local   # builds, starts node dist/main on a throwaway DB, runs the suite
+```
+
+Against any other instance (local, CI or deployed):
+
+```bash
+SMOKE_BASE_URL=https://api.example.com \
+ADMIN_API_KEY=... \
+SMOKE_ORIGIN=https://app.example.com \
+npm run smoke
+```
+
+- `ADMIN_API_KEY` is the server's owner key. The suite uses it to create a throwaway
+  admin user (`smoke-<timestamp>@smoke.test`), then signs in as that user.
+- `SMOKE_ORIGIN` must equal the server's `FRONTEND_ORIGIN`: Better Auth rejects
+  sign-in from any other origin with `403`.
+- The suite deletes the budget data it creates. There is no delete-user endpoint, so
+  it resets the throwaway user's password to a random value instead, which locks the
+  account; one such user remains per run on a persistent database.
+- Use `SMOKE_BASE_URL`, not `BASE_URL`: Vitest overwrites `BASE_URL` with `/`.
 
 ---

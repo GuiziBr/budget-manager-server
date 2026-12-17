@@ -7,6 +7,7 @@ import { BudgetEnvelopeModule } from "@/domains/budget-envelope/budget-envelope.
 import { BudgetPeriodModule } from "@/domains/budget-period/budget-period.module"
 import { CategoryModule } from "@/domains/category/category.module"
 import { ExpenseModule } from "@/domains/expense/expense.module"
+import { HealthModule } from "@/domains/health/health.module"
 import { IncomeModule } from "@/domains/income/income.module"
 import { InstallmentGroupModule } from "@/domains/installment-group/installment-group.module"
 import { PaymentTypeModule } from "@/domains/payment-type/payment-type.module"
@@ -25,6 +26,7 @@ import { InfraModule } from "@/infra/infra.module"
 		}),
 		InfraModule,
 		BetterAuthModule,
+		HealthModule,
 		AdminUsersModule,
 		CategoryModule,
 		PaymentTypeModule,
