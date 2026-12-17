@@ -63,6 +63,7 @@
     "@types/node": "^26.6.12",
     "@types/pg": "^8.11.11",
     "@vitest/coverage-v8": "^5.1.1",
+    "@vitest/ui": "^5.1.2",
     "fork-ts-checker-webpack-plugin": "^9.2.4",
     "prisma": "^7.10.1",
     "source-map-support": "^0.5.21",

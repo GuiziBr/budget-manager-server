@@ -6,28 +6,40 @@ on:
   pull_request:
     branches: [development]
 
+# Read-only token; the jobs only check out code and upload artifacts
+permissions:
+  contents: read
+
+# A new push to a PR supersedes its running checks; runs on development finish
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  secret-scan:
+    name: Secret Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      # The scanner reads the commit history, so it needs a full clone
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Secret Scanning
+        uses: trufflesecurity/trufflehog@v3.100.1
+        with:
+          extra_args: --only-verified
+
   tests:
     name: Build & Test
     runs-on: ubuntu-latest
 
-    services:
-      postgres:
-        image: postgres:16.2-alpine3.19
-        env:
-          POSTGRES_USER: admin
-          POSTGRES_PASSWORD: admin
-          POSTGRES_DB: postgres
-        ports:
-          - 5433:5432
-        options: >-
-          --health-cmd "pg_isready -U admin"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-
     env:
       PORT: 3000
+      # Placeholder: unit tests mock the repositories and nothing here connects
       DATABASE_URL: postgresql://admin:admin@budget-manager-db:5432/expenses?schema=public
       EXPENSE_API_URL: http://localhost:4000
       EXPENSE_API_KEY: ci-api-key
@@ -39,13 +51,7 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
-      - name: Secret Scanning
-        uses: trufflesecurity/trufflehog@v3.100.1
-        with:
-          extra_args: --only-verified
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
@@ -61,6 +67,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Typecheck
+        run: npm run typecheck
+
       - name: Unit tests
         run: npm run test:cov
 
@@ -71,7 +80,159 @@ jobs:
           name: coverage
           path: coverage/
           if-no-files-found: ignore
-          
-      - name: Integration tests (real Postgres)
-        run: npm run test:e2e
 
+  integration:
+    name: Integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16.2-alpine3.19
+        env:
+          POSTGRES_USER: admin
+          POSTGRES_PASSWORD: admin
+          POSTGRES_DB: postgres
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U admin"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # prisma generate (npm ci) needs a URL; the suite creates and uses
+      # budget_manager_test inside the service container
+      DATABASE_URL: postgresql://admin:admin@localhost:5433/budget_manager_test?schema=public
+      DATABASE_URL_TEST: postgresql://admin:admin@localhost:5433/budget_manager_test?schema=public
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # github-actions: job summary + failure annotations; junit and html: files
+      # under .vitest/ that are uploaded below
+      - name: Integration tests (real Postgres)
+        run: >-
+          npm run test:e2e:cov --
+          --reporter=default --reporter=github-actions
+          --reporter=junit --reporter=html
+
+      - name: Upload integration reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: integration-reports
+          path: |
+            .vitest/
+            coverage-e2e/
+          if-no-files-found: ignore
+          # .vitest/ is a hidden directory, which is skipped by default
+          include-hidden-files: true
+
+  smoke:
+    name: Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16.2-alpine3.19
+        env:
+          POSTGRES_USER: admin
+          POSTGRES_PASSWORD: admin
+          POSTGRES_DB: postgres
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U admin"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      PORT: 3100
+      DATABASE_URL: postgresql://admin:admin@localhost:5433/budget_manager_smoke?schema=public
+      EXPENSE_API_URL: http://localhost:4000
+      EXPENSE_API_KEY: ci-api-key
+      BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
+      BETTER_AUTH_URL: http://localhost:3001
+      FRONTEND_ORIGIN: http://localhost:3001
+      ADMIN_API_KEY: ci-admin-api-key-fedcba9876543210zz
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Create database and apply migrations
+        env:
+          PGPASSWORD: admin
+        run: |
+          psql -h localhost -p 5433 -U admin -d postgres -c 'CREATE DATABASE budget_manager_smoke'
+          npx prisma migrate deploy
+
+      - name: Build
+        run: npm run build
+
+      - name: Start server
+        run: |
+          nohup node dist/main > server.log 2>&1 &
+          echo $! > server.pid
+
+      - name: Wait for /health
+        run: |
+          for _ in $(seq 1 60); do
+            curl -fs --max-time 5 "http://localhost:$PORT/health" > /dev/null && exit 0
+            kill -0 "$(cat server.pid)" 2> /dev/null || { echo "server exited early"; exit 1; }
+            sleep 1
+          done
+          echo "server not ready after 60 attempts"
+          exit 1
+
+      - name: Smoke tests
+        env:
+          SMOKE_BASE_URL: http://localhost:3100
+          SMOKE_ORIGIN: http://localhost:3001
+        run: >-
+          npm run smoke --
+          --reporter=default --reporter=github-actions
+          --reporter=junit --reporter=html
+
+      - name: Print server log
+        if: failure()
+        run: cat server.log
+
+      - name: Stop server
+        if: always()
+        run: kill "$(cat server.pid)" 2> /dev/null || true
+
+      - name: Upload smoke reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-reports
+          path: |
+            .vitest/
+            server.log
+          if-no-files-found: ignore
+          # .vitest/ is a hidden directory, which is skipped by default
+          include-hidden-files: true
