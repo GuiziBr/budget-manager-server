@@ -63,22 +63,39 @@ describe(`smoke: ${BASE_URL}`, () => {
 		cookie = cookieOf(signedIn)
 	})
 
+	// A period can only be deleted once its expenses and envelopes are gone
+	const emptyPeriod = async (periodId: string) => {
+		const expenses = await json<{ data: Row[] }>(
+			await call("GET", `/expenses?budgetPeriodId=${periodId}&limit=100`)
+		)
+		for (const e of expenses.data) await call("DELETE", `/expenses/${e.id}`)
+		const envelopes = await json<Row[]>(
+			await call("GET", `/budget-envelopes?budgetPeriodId=${periodId}`)
+		)
+		for (const e of envelopes) await call("DELETE", `/budget-envelopes/${e.id}`)
+	}
+
 	afterAll(async () => {
+		const failures: string[] = []
 		// newest first, so children go before parents
-		for (const { path, id } of leftovers.reverse()) {
-			await call("DELETE", `${path}/${id}`).catch(() => undefined)
+		for (const { path, id } of [...leftovers].reverse()) {
+			if (path === "/budget-periods") await emptyPeriod(id).catch(() => {})
+			const res = await call("DELETE", `${path}/${id}`).catch(() => null)
+			if (!res || (res.status !== 204 && res.status !== 404)) {
+				failures.push(`${path}/${id} (${res?.status ?? "no response"})`)
+			}
 		}
 		if (userId) {
-			// There is no delete-user endpoint: lock the account instead, and fail
-			// loudly if that did not work (for example a 429 from the admin limiter)
+			// There is no delete-user endpoint: lock the account instead
 			const locked = await client.admin("PATCH", `/${userId}/password`, {
 				password: `locked-${randomUUID()}`
 			})
 			if (locked.status !== 204) {
-				throw new Error(
-					`smoke user ${userId} was not locked: password reset returned ${locked.status}`
-				)
+				failures.push(`locking user ${userId} (${locked.status})`)
 			}
+		}
+		if (failures.length > 0) {
+			throw new Error(`smoke cleanup incomplete: ${failures.join(", ")}`)
 		}
 	})
 
@@ -172,6 +189,7 @@ describe(`smoke: ${BASE_URL}`, () => {
 		})
 		expect(expenseRes.status).toBe(201)
 		const expense = await json(expenseRes)
+		track("/expenses", expense.id)
 
 		const page = await json<{ data: Row[]; total: number }>(
 			await call("GET", `/expenses?budgetPeriodId=${period.id}`)
@@ -180,6 +198,7 @@ describe(`smoke: ${BASE_URL}`, () => {
 		expect(page.data[0].id).toBe(expense.id)
 
 		expect((await call("DELETE", `/expenses/${expense.id}`)).status).toBe(204)
+		untrack(expense.id)
 
 		// the period opened with envelopes: remove them so the period can go
 		const envelopes = await json<Row[]>(
