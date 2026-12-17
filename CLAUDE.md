@@ -78,7 +78,7 @@ src/
 
 Full contract in `docs/authentication.md`. Rules for code:
 
-- **Everything is protected.** `AuthModule` registers a global `AuthGuard`; a new controller is protected automatically. Opt out only with `@AllowAnonymous()`, and today only `AdminUsersController` does (it has its own `AdminApiKeyGuard`). A global `OriginGuard` also checks `Origin` and the JSON content type on state-changing requests.
+- **Everything is protected.** `AuthModule` registers a global `AuthGuard`; a new controller is protected automatically. Opt out only with `@AllowAnonymous()`, and today only `AdminUsersController` (it has its own `AdminApiKeyGuard`) and `HealthController` (`GET /health`, returns no data) do. A global `OriginGuard` also checks `Origin` and the JSON content type on state-changing requests.
 - **The user comes from the session, never from the client.** Controllers take the user id with the `@UserId()` decorator (`src/infra/auth/user-id.decorator.ts`) and pass `userId` down. Never read a `userId` from a body, query or param.
 - **Tenancy.** Every method of a repository for a user-owned table (`budget_periods`, `budget_envelopes`, `expenses`, `installment_groups`, `recurring_expenses`, `incomes`) takes `userId` and filters on it together with `deletedAt: null`. Another user's record is a `404`, never a `403`. Ids in payloads that point at user-owned rows are ownership-checked too. A new user-owned domain needs a cross-tenant case in `test/tenancy.e2e-spec.ts`.
 - **Lookups are global** (`categories`, `payment_types`, `banks`, `stores`: no `user_id`). Reads are open to any signed-in user; `POST`, `PATCH` and `DELETE` carry `@Roles(["admin"])`. Their delete guard must stay **unscoped by user** so an admin cannot delete a lookup another user still uses.
