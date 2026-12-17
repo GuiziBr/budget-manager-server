@@ -230,6 +230,14 @@ describe("expenses", () => {
 	})
 
 	describe("POST installment", () => {
+		// Anchored to the start of the current UTC month so the schedule does not
+		// depend on the run date: due months are M-2, M-1, M (all opened) and M+1
+		// (never opened), whatever the month lengths are.
+		const monthStart = new Date(Date.UTC(year, month - 1, 1))
+		const first = addDays(monthStart, -40)
+		const due = (i: number) => addDays(first, (i - 1) * 30)
+		const key = (d: Date) => `${ym(d).year}-${ym(d).month}`
+
 		const installment = (extra: object = {}) => ({
 			type: "installment",
 			budgetPeriodId: periodId,
@@ -239,29 +247,25 @@ describe("expenses", () => {
 			amountPerInstallment: 100,
 			totalInstallments: 4,
 			paymentIntervalDays: 30,
-			firstPurchasedAt: iso(addDays(now, -70)),
+			firstPurchasedAt: iso(first),
 			...extra
 		})
 
 		it("spreads installments by due date and skips months without a period", async () => {
-			const first = addDays(now, -70)
-			const due = (i: number) => addDays(first, (i - 1) * 30)
-			const key = (d: Date) => `${ym(d).year}-${ym(d).month}`
-			// open the first three due months; the last one stays closed
 			const opened = new Set<string>([key(now)])
-			for (const i of [1, 2, 3]) {
-				const { year: y, month: m } = ym(due(i))
-				if (!opened.has(key(due(i)))) {
-					await openPeriod(user, y, m)
-					opened.add(key(due(i)))
-				}
+			for (const i of [1, 2]) {
+				if (opened.has(key(due(i)))) continue
+				await openPeriod(user, ym(due(i)).year, ym(due(i)).month)
+				opened.add(key(due(i)))
 			}
+			// the schedule guarantees one due month after the current one, unopened
+			expect(key(due(3))).toBe(key(now))
+			expect(opened.has(key(due(4)))).toBe(false)
 
 			const res = await user("POST", "/expenses", installment())
 			expect(res.status).toBe(201)
 			const created = await body(res)
-			const expected = [1, 2, 3, 4].filter((i) => opened.has(key(due(i))))
-			expect(created.installmentNumber).toBe(expected[0])
+			expect(created.installmentNumber).toBe(1)
 			expect(created.installment).toMatchObject({
 				totalInstallments: 4,
 				paymentIntervalDays: 30
@@ -271,7 +275,8 @@ describe("expenses", () => {
 			const mine = all.data
 				.filter((e) => e.installment?.id === created.installment.id)
 				.sort((a, b) => a.installmentNumber - b.installmentNumber)
-			expect(mine.map((e) => e.installmentNumber)).toEqual(expected)
+			// the fourth installment has no period yet, so it is not created
+			expect(mine.map((e) => e.installmentNumber)).toEqual([1, 2, 3])
 			for (const e of mine) {
 				expect(e.amount).toBe(100)
 				expect(e.dueAt.slice(0, 10)).toBe(iso(due(e.installmentNumber)))
