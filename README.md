@@ -196,4 +196,24 @@ npm run smoke
   account; one such user remains per run on a persistent database.
 - Use `SMOKE_BASE_URL`, not `BASE_URL`: Vitest overwrites `BASE_URL` with `/`.
 
+### CI
+
+`.github/workflows/ci.yml` runs three parallel jobs on every push and pull request to
+`development`:
+
+| Job | What it does | Artifact |
+|---|---|---|
+| `Build & Test` | build, lint, unit tests with coverage, secret scan | `coverage` |
+| `Integration` | `npm run test:e2e:cov` against a Postgres service container | `integration-reports` (`.vitest/`, `coverage-e2e/`) |
+| `Smoke` | migrates a fresh database, builds, starts `node dist/main`, waits for `GET /health`, runs `npm run smoke` | `smoke-reports` (`.vitest/`, `server.log`) |
+
+A failing assertion in any job fails the check. The Vitest `github-actions` reporter
+writes a results table to the run's summary page and annotates failures; open
+`index.html` from the downloaded artifact for the full HTML report (a JUnit file is
+included too).
+
+To make them gate merges, protect `development` in *Settings > Branches* and require
+the status checks **Build & Test**, **Integration** and **Smoke**. A workflow cannot
+set this itself, and the check names must stay as they are.
+
 ---
