@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto"
 import type { INestApplication } from "@nestjs/common"
 import { NestFactory } from "@nestjs/core"
 import { TEST_DATABASE_URL } from "../test-database-url"
+import { cookieOf, createClient } from "./http"
 
 export const ADMIN_KEY = "a".repeat(40)
 export const ORIGIN = "http://localhost:3001"
@@ -44,53 +45,14 @@ export async function boot(): Promise<Server> {
 }
 
 export function api(server: Server) {
-	const call = (
-		method: string,
-		path: string,
-		opts: {
-			body?: unknown
-			key?: string | null
-			cookie?: string
-			origin?: string
-			contentType?: string
-			rawBody?: string
-		} = {}
-	) => {
-		const headers: Record<string, string> = {}
-		if (opts.key !== null) headers["x-admin-api-key"] = opts.key ?? ADMIN_KEY
-		if (opts.cookie) headers.cookie = opts.cookie
-		if (opts.origin) headers.origin = opts.origin
-		let body: string | undefined
-		if (opts.rawBody !== undefined) {
-			body = opts.rawBody
-			headers["content-type"] = opts.contentType ?? "text/plain"
-		} else if (opts.body !== undefined) {
-			body = JSON.stringify(opts.body)
-			headers["content-type"] = "application/json"
-		}
-		return fetch(`${server.base}${path}`, { method, headers, body })
-	}
-	const admin = (
-		method: string,
-		path: string,
-		body?: unknown,
-		key?: string | null
-	) => call(method, `/admin/users${path}`, { body, key })
-	const signIn = (mail: string, password: string) =>
-		call("POST", "/api/auth/sign-in/email", {
-			key: null,
-			origin: ORIGIN,
-			body: { email: mail, password }
-		})
-	return { call, admin, signIn }
+	return createClient({
+		base: server.base,
+		adminKey: ADMIN_KEY,
+		origin: ORIGIN
+	})
 }
 
-export function cookieOf(res: Response) {
-	return res.headers
-		.getSetCookie()
-		.map((c) => c.split(";")[0])
-		.join("; ")
-}
+export { cookieOf }
 
 export async function cleanup(server: Server) {
 	const { DatabaseService } = await import("@/infra/database/database.service")

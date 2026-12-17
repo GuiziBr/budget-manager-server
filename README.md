@@ -107,6 +107,8 @@ Every budget and lookup endpoint requires a signed-in user, and each user sees o
 | `npm run test:e2e:cov` | Integration tests with coverage (`coverage-e2e/`, includes Prisma repositories); uses `DATABASE_URL_TEST` |
 | `npm run test:e2e:cov:local` | Same, against a throwaway test Postgres that is started and removed for you |
 | `npm run test:e2e:db:up` / `test:e2e:db:down` | Start / remove the throwaway test Postgres only |
+| `npm run smoke:local` | Build the app, start it on a throwaway Postgres and run the smoke tests against it |
+| `npm run smoke` | Run the smoke tests against a running server (`SMOKE_BASE_URL`, `ADMIN_API_KEY`, `SMOKE_ORIGIN`) |
 | `npm run migrate` | Run Prisma migrations locally |
 | `npm run docker:up` | Start the full environment with Docker Compose |
 | `npm run docker:build` | Rebuild and start Docker containers |
@@ -163,5 +165,56 @@ against a database whose name does not contain `test`. It never uses `DATABASE_U
 Each spec creates its own users and fixtures (named with a per-run id, removed when
 the spec ends), so it needs no seed data and can be re-run on the same database.
 Dates are relative to the current month, so the suite does not depend on the day it runs.
+
+### Smoke tests
+
+`test/smoke/` is a short black-box check that a running instance is alive and its
+main flows work: `GET /health`, a `401` without a session, every list endpoint, a
+bank create/read/update/delete round trip, opening a period and adding then
+removing an expense, plus one `400` and one `404`. It imports no app code and needs
+no database access.
+
+```bash
+npm run smoke:local   # builds, starts node dist/main on a throwaway DB, runs the suite
+```
+
+Against any other instance (local, CI or deployed):
+
+```bash
+SMOKE_BASE_URL=https://api.example.com \
+ADMIN_API_KEY=... \
+SMOKE_ORIGIN=https://app.example.com \
+npm run smoke
+```
+
+- `ADMIN_API_KEY` is the server's owner key. The suite uses it to create a throwaway
+  admin user (`smoke-<timestamp>@smoke.test`), then signs in as that user.
+- `SMOKE_ORIGIN` must equal the server's `FRONTEND_ORIGIN`: Better Auth rejects
+  sign-in from any other origin with `403`.
+- The suite deletes the budget data it creates. There is no delete-user endpoint, so
+  it resets the throwaway user's password to a random value instead, which locks the
+  account; one such user remains per run on a persistent database.
+- Use `SMOKE_BASE_URL`, not `BASE_URL`: Vitest overwrites `BASE_URL` with `/`.
+
+### CI
+
+`.github/workflows/ci.yml` runs four parallel jobs on every push and pull request to
+`development`:
+
+| Job | What it does | Artifact |
+|---|---|---|
+| `Secret Scan` | TruffleHog over the full history (verified secrets only) | none |
+| `Build & Test` | build, lint, typecheck, unit tests with coverage | `coverage` |
+| `Integration` | `npm run test:e2e:cov` against a Postgres service container | `integration-reports` (`.vitest/`, `coverage-e2e/`) |
+| `Smoke` | migrates a fresh database, builds, starts `node dist/main`, waits for `GET /health`, runs `npm run smoke` | `smoke-reports` (`.vitest/`, `server.log`) |
+
+A failing assertion in any job fails the check. The Vitest `github-actions` reporter
+writes a results table to the run's summary page and annotates failures; open
+`index.html` from the downloaded artifact for the full HTML report (a JUnit file is
+included too).
+
+To make them gate merges, protect `development` in *Settings > Branches* and require
+the status checks **Secret Scan**, **Build & Test**, **Integration** and **Smoke**. A workflow cannot
+set this itself, and the check names must stay as they are.
 
 ---
