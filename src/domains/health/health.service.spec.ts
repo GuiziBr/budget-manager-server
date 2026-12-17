@@ -1,6 +1,6 @@
 import { ServiceUnavailableException } from "@nestjs/common"
-import { beforeEach, describe, expect, it, vi } from "vitest"
-import { HealthService } from "./health.service"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { HEALTH_DEADLINE_MS, HealthService } from "./health.service"
 import type { HealthRepository } from "./repositories/health.repository"
 
 const mockRepository: HealthRepository = {
@@ -31,5 +31,26 @@ describe("HealthService", () => {
 
 		expect(error).toBeInstanceOf(ServiceUnavailableException)
 		expect(JSON.stringify(error.getResponse())).not.toContain("ECONNREFUSED")
+	})
+
+	describe("when the database stops answering", () => {
+		beforeEach(() => vi.useFakeTimers())
+		afterEach(() => vi.useRealTimers())
+
+		it("gives up at the deadline with the generic 503", async () => {
+			vi.mocked(mockRepository.ping).mockReturnValue(new Promise(() => {}))
+
+			const result = service.check().catch((e) => e)
+			await vi.advanceTimersByTimeAsync(HEALTH_DEADLINE_MS)
+
+			expect(await result).toBeInstanceOf(ServiceUnavailableException)
+		})
+
+		it("does not wait for the deadline when the database answers", async () => {
+			vi.mocked(mockRepository.ping).mockResolvedValue()
+
+			await expect(service.check()).resolves.toEqual({ status: "ok" })
+			expect(vi.getTimerCount()).toBe(0)
+		})
 	})
 })

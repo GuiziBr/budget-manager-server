@@ -23,8 +23,10 @@ describe("GET /health", () => {
 		)
 		const db = server.app.get(DatabaseService)
 		const spy = vi
-			.spyOn(db, "$queryRaw")
-			.mockRejectedValueOnce(new Error("connect ECONNREFUSED 10.0.0.5:5432"))
+			.spyOn(db, "$transaction")
+			.mockRejectedValueOnce(
+				new Error("connect ECONNREFUSED 10.0.0.5:5432") as never
+			)
 
 		const res = await h.call("GET", "/health", { key: null })
 
@@ -34,5 +36,22 @@ describe("GET /health", () => {
 		expect(text).not.toContain("ECONNREFUSED")
 		spy.mockRestore()
 		expect((await h.call("GET", "/health", { key: null })).status).toBe(200)
+	})
+
+	it("answers 503 instead of hanging when the database stalls", async () => {
+		const { DatabaseService } = await import(
+			"@/infra/database/database.service"
+		)
+		const db = server.app.get(DatabaseService)
+		const spy = vi
+			.spyOn(db, "$transaction")
+			.mockReturnValueOnce(new Promise(() => {}) as never)
+
+		const started = Date.now()
+		const res = await h.call("GET", "/health", { key: null })
+
+		expect(res.status).toBe(503)
+		expect(Date.now() - started).toBeLessThan(10_000)
+		spy.mockRestore()
 	})
 })
