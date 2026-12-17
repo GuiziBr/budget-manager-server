@@ -30,6 +30,11 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --inspect --logHeapUsage --threads=false",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
+    "test:e2e:cov": "vitest run --config ./vitest.config.e2e.ts --coverage",
+    "test:e2e:db:up": "docker compose -f docker-compose.test.yml up -d --wait",
+    "test:e2e:db:down": "docker compose -f docker-compose.test.yml down -v",
+    "test:e2e:local": "bash scripts/e2e-local.sh test:e2e",
+    "test:e2e:cov:local": "bash scripts/e2e-local.sh test:e2e:cov",
     "postinstall": "prisma generate"
   },
   "dependencies": {
@@ -39,7 +44,7 @@
     "@nestjs/platform-express": "^12.6.3",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
-    "@thallesp/nestjs-better-auth": "^2.8.0",
+    "@thallesp/nestjs-better-auth": "^2.8.1",
     "better-auth": "^1.7.30",
     "helmet": "^9.0.0",
     "pg": "^8.23.1",
