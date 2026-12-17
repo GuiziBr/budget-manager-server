@@ -69,9 +69,16 @@ describe(`smoke: ${BASE_URL}`, () => {
 			await call("DELETE", `${path}/${id}`).catch(() => undefined)
 		}
 		if (userId) {
-			await client.admin("PATCH", `/${userId}/password`, {
+			// There is no delete-user endpoint: lock the account instead, and fail
+			// loudly if that did not work (for example a 429 from the admin limiter)
+			const locked = await client.admin("PATCH", `/${userId}/password`, {
 				password: `locked-${randomUUID()}`
 			})
+			if (locked.status !== 204) {
+				throw new Error(
+					`smoke user ${userId} was not locked: password reset returned ${locked.status}`
+				)
+			}
 		}
 	})
 
