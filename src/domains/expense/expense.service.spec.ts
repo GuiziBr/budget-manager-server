@@ -171,7 +171,7 @@ describe("ExpenseService", () => {
 			)
 		})
 
-		it.each(["categoryName", "paymentTypeName"] as const)(
+		it.each(["categoryName", "paymentTypeName", "bankName"] as const)(
 			"should forward sortBy %s to repository",
 			async (sortBy) => {
 				vi.mocked(mockRepository.findAll).mockResolvedValue({

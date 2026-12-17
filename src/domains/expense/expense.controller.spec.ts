@@ -71,7 +71,7 @@ describe("ExpenseController", () => {
 			})
 		})
 
-		it.each(["categoryName", "paymentTypeName"] as const)(
+		it.each(["categoryName", "paymentTypeName", "bankName"] as const)(
 			"should forward sortBy %s to the service",
 			async (sortBy) => {
 				const response = {

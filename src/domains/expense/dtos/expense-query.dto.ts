@@ -13,6 +13,7 @@ export const EXPENSE_SORT_FIELDS = [
 	"description",
 	"categoryName",
 	"paymentTypeName",
+	"bankName",
 	"amount",
 	"purchasedAt",
 	"dueAt",
