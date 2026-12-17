@@ -54,4 +54,31 @@ describe("GET /health", () => {
 		expect(Date.now() - started).toBeLessThan(10_000)
 		spy.mockRestore()
 	})
+
+	// The repository relies on SET LOCAL statement_timeout to free the pooled
+	// connection of a stalled probe. This runs the same mechanism against the
+	// real database with a query that would otherwise run for 30 seconds.
+	it("cancels a stalled query on the server so it stops holding a connection", async () => {
+		const { DatabaseService } = await import(
+			"@/infra/database/database.service"
+		)
+		const db = server.app.get(DatabaseService)
+
+		const started = Date.now()
+		await expect(
+			db.$transaction(async (tx) => {
+				await tx.$executeRawUnsafe("SET LOCAL statement_timeout = 200")
+				await tx.$queryRaw`SELECT pg_sleep(30), 'health-stall-probe'`
+			})
+		).rejects.toBeDefined()
+		expect(Date.now() - started).toBeLessThan(5000)
+
+		const running = await db.$queryRaw<{ n: bigint }[]>`
+			SELECT count(*) AS n FROM pg_stat_activity
+			WHERE query LIKE '%health-stall-probe%'
+			  AND state = 'active'
+			  AND pid <> pg_backend_pid()`
+		expect(Number(running[0].n)).toBe(0)
+		expect((await h.call("GET", "/health", { key: null })).status).toBe(200)
+	})
 })
