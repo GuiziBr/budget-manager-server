@@ -9,9 +9,10 @@ describe("expenseSortByQuerySchema", () => {
 		expect(expenseSortByQuerySchema.safeParse(field).success).toBe(true)
 	})
 
-	it("should accept the category and payment type name keys", () => {
+	it("should accept the category, payment type and bank name keys", () => {
 		expect(EXPENSE_SORT_FIELDS).toContain("categoryName")
 		expect(EXPENSE_SORT_FIELDS).toContain("paymentTypeName")
+		expect(EXPENSE_SORT_FIELDS).toContain("bankName")
 	})
 
 	it("should accept undefined", () => {

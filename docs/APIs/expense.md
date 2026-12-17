@@ -47,12 +47,12 @@ Paginated, sortable list. Defaults to newest first (`createdAt` descending).
 | `budgetPeriodId` | uuid | – | filter by period |
 | `page` | integer | `1` | ≥ 1 |
 | `limit` | integer | `20` | 1–100 |
-| `sortBy` | string | `createdAt` | one of `description`, `categoryName`, `paymentTypeName`, `amount`, `purchasedAt`, `dueAt`, `paidAt`, `installmentNumber`, `createdAt`, `updatedAt` |
+| `sortBy` | string | `createdAt` | one of `description`, `categoryName`, `paymentTypeName`, `bankName`, `amount`, `purchasedAt`, `dueAt`, `paidAt`, `installmentNumber`, `createdAt`, `updatedAt` |
 | `sortOrder` | string | `desc` | `asc` or `desc` |
 
-Nullable fields (`purchasedAt`, `dueAt`, `paidAt`, `installmentNumber`) sort nulls last in both directions. Ties are broken by `id`, so paging is stable.
+Nullable fields (`purchasedAt`, `dueAt`, `paidAt`, `installmentNumber`, and `bankName` for expenses without a bank) sort nulls last in both directions. Ties are broken by `id`, so paging is stable.
 
-- `description`, `categoryName` (the category's name) and `paymentTypeName` (the payment type's name) sort **case-insensitively**, A to Z for `asc`. Names are the ones returned in `category.name` / `paymentType.name`, including soft-deleted lookups.
+- `description`, `categoryName` (the category's name), `paymentTypeName` (the payment type's name) and `bankName` (the bank's name) sort **case-insensitively**, A to Z for `asc`. Names are the ones returned in `category.name` / `paymentType.name` / `bank.name`, including soft-deleted lookups.
 - `amount` sorts numerically.
 - Sorting applies to the whole filtered set before it is paged; `total` and `totalAmount` do not depend on `sortBy`.
 - For `desc`, the `id` tie-break is also descending.

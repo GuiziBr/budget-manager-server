@@ -77,7 +77,9 @@ const NULLABLE_SORT_FIELDS = new Set<string>([
 // Prisma cannot order case-insensitively and the Alpine Postgres image
 // compares by code point (uppercase before lowercase), so these keys are
 // ordered with raw SQL. Lookup joins have no `deleted_at` filter on purpose,
-// so soft-deleted names sort as they are shown.
+// so soft-deleted names sort as they are shown. Bank is optional on an
+// expense, so it uses a LEFT JOIN; NULLS LAST keeps bank-less rows at the end
+// in both directions.
 const CASE_INSENSITIVE_SORTS = {
 	description: {
 		join: Prisma.empty,
@@ -90,6 +92,10 @@ const CASE_INSENSITIVE_SORTS = {
 	paymentTypeName: {
 		join: Prisma.sql`JOIN payment_types p ON p.id = e.payment_type_id`,
 		expression: Prisma.sql`LOWER(p.name)`
+	},
+	bankName: {
+		join: Prisma.sql`LEFT JOIN banks b ON b.id = e.bank_id`,
+		expression: Prisma.sql`LOWER(b.name)`
 	}
 } as const
 
@@ -237,7 +243,7 @@ export class PrismaExpenseRepository extends ExpenseRepository {
 			FROM expenses e
 			${join}
 			WHERE e.user_id = ${userId}::uuid AND e.deleted_at IS NULL ${periodFilter}
-			ORDER BY ${expression} ${direction}, e.id ${direction}
+			ORDER BY ${expression} ${direction} NULLS LAST, e.id ${direction}
 			LIMIT ${limit} OFFSET ${skip}`
 
 		const ids = idRows.map((r) => r.id)
