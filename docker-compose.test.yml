@@ -1,0 +1,22 @@
+name: budget-manager-test
+
+# Throwaway Postgres for the integration suite (npm run test:e2e:local).
+# Separate container, port and in-memory storage: it never touches the dev DB.
+# The suite creates the budget_manager_test database inside it.
+services:
+  test-db:
+    image: postgres:16.2-alpine3.19
+    container_name: budget-manager-test-db
+    ports:
+      - '5434:5432'
+    environment:
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=admin
+      - POSTGRES_DB=postgres
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U admin']
+      interval: 2s
+      timeout: 3s
+      retries: 20
