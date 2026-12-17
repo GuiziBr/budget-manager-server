@@ -31,11 +31,11 @@ DATABASE_URL="$DB_URL" PORT="$PORT" \
 SERVER_PID=$!
 
 for _ in $(seq 1 60); do
-  curl -fs "http://localhost:$PORT/health" >/dev/null 2>&1 && break
+  curl -fs --max-time 5 "http://localhost:$PORT/health" >/dev/null 2>&1 && break
   kill -0 "$SERVER_PID" 2>/dev/null || { echo "server exited early"; cat "$LOG"; exit 1; }
   sleep 1
 done
-curl -fs "http://localhost:$PORT/health" >/dev/null 2>&1 || { echo "server not ready"; cat "$LOG"; exit 1; }
+curl -fs --max-time 5 "http://localhost:$PORT/health" >/dev/null 2>&1 || { echo "server not ready"; cat "$LOG"; exit 1; }
 
 SMOKE_BASE_URL="http://localhost:$PORT" SMOKE_ORIGIN="http://localhost:3001" npm run smoke
 status=$?
