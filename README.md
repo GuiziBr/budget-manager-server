@@ -104,7 +104,8 @@ Every budget and lookup endpoint requires a signed-in user, and each user sees o
 | `npm run test:cov` | Generate coverage report |
 | `npm run test:e2e` | Run integration tests against the database in `DATABASE_URL_TEST` |
 | `npm run test:e2e:local` | Start a throwaway test Postgres, run the integration tests, tear it down |
-| `npm run test:e2e:cov` | Integration tests with coverage (`coverage-e2e/`, includes Prisma repositories) |
+| `npm run test:e2e:cov` | Integration tests with coverage (`coverage-e2e/`, includes Prisma repositories); uses `DATABASE_URL_TEST` |
+| `npm run test:e2e:cov:local` | Same, against a throwaway test Postgres that is started and removed for you |
 | `npm run test:e2e:db:up` / `test:e2e:db:down` | Start / remove the throwaway test Postgres only |
 | `npm run migrate` | Run Prisma migrations locally |
 | `npm run docker:up` | Start the full environment with Docker Compose |
