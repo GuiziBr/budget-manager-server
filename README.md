@@ -198,12 +198,13 @@ npm run smoke
 
 ### CI
 
-`.github/workflows/ci.yml` runs three parallel jobs on every push and pull request to
+`.github/workflows/ci.yml` runs four parallel jobs on every push and pull request to
 `development`:
 
 | Job | What it does | Artifact |
 |---|---|---|
-| `Build & Test` | build, lint, unit tests with coverage, secret scan | `coverage` |
+| `Secret Scan` | TruffleHog over the full history (verified secrets only) | none |
+| `Build & Test` | build, lint, typecheck, unit tests with coverage | `coverage` |
 | `Integration` | `npm run test:e2e:cov` against a Postgres service container | `integration-reports` (`.vitest/`, `coverage-e2e/`) |
 | `Smoke` | migrates a fresh database, builds, starts `node dist/main`, waits for `GET /health`, runs `npm run smoke` | `smoke-reports` (`.vitest/`, `server.log`) |
 
@@ -213,7 +214,7 @@ writes a results table to the run's summary page and annotates failures; open
 included too).
 
 To make them gate merges, protect `development` in *Settings > Branches* and require
-the status checks **Build & Test**, **Integration** and **Smoke**. A workflow cannot
+the status checks **Secret Scan**, **Build & Test**, **Integration** and **Smoke**. A workflow cannot
 set this itself, and the check names must stay as they are.
 
 ---
