@@ -49,13 +49,17 @@ describe("incomes", () => {
 		const all = await body<Row[]>(await user("GET", "/incomes"))
 		expect(all.map((i) => i.id)).toContain(income.id)
 
-		const other = await body(
-			await user("POST", "/incomes", {
-				budgetPeriodId: otherPeriodId,
-				description: "Other month",
-				amount: 1
-			})
-		)
+		const otherRes = await user("POST", "/incomes", {
+			budgetPeriodId: otherPeriodId,
+			description: "Other month",
+			amount: 1
+		})
+		expect(otherRes.status).toBe(201)
+		const other = await body(otherRes)
+		expect(other.id).toEqual(expect.any(String))
+		// the exclusion check below is only meaningful if it exists unfiltered
+		const unfiltered = await body<Row[]>(await user("GET", "/incomes"))
+		expect(unfiltered.map((i) => i.id)).toContain(other.id)
 		const filtered = await body<Row[]>(
 			await user("GET", `/incomes?budgetPeriodId=${periodId}`)
 		)
