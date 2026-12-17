@@ -22,6 +22,12 @@ export default async function setup() {
 	await client.end()
 	execSync("npx prisma migrate deploy", {
 		stdio: "inherit",
-		env: { ...process.env, DATABASE_URL: TEST_DATABASE_URL }
+		// prisma.config.ts prefers DATABASE_URL_UNPOOLED, which may be inherited
+		// or come from .env: pin both so migrations can only hit the test database
+		env: {
+			...process.env,
+			DATABASE_URL: TEST_DATABASE_URL,
+			DATABASE_URL_UNPOOLED: TEST_DATABASE_URL
+		}
 	})
 }
