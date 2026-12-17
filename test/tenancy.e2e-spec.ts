@@ -243,9 +243,17 @@ describe("tenancy: users only see their own budget data", () => {
 			await as(b, "GET", "/expenses?sortBy=description")
 		)
 		expect(sorted.total).toBe(0)
+		const sortedByBank = await json(
+			await as(b, "GET", "/expenses?sortBy=bankName")
+		)
+		expect(sortedByBank.total).toBe(0)
 		expect((await json(await as(a, "GET", "/expenses"))).total).toBe(3)
 		expect(
 			(await json(await as(a, "GET", "/expenses?sortBy=description"))).total
+		).toBe(3)
+		// LEFT JOIN on banks must not drop bank-less expenses
+		expect(
+			(await json(await as(a, "GET", "/expenses?sortBy=bankName"))).total
 		).toBe(3)
 	})
 
