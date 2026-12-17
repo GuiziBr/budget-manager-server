@@ -137,6 +137,8 @@ jobs:
             .vitest/
             coverage-e2e/
           if-no-files-found: ignore
+          # .vitest/ is a hidden directory, which is skipped by default
+          include-hidden-files: true
 
   smoke:
     name: Smoke
@@ -232,3 +234,5 @@ jobs:
             .vitest/
             server.log
           if-no-files-found: ignore
+          # .vitest/ is a hidden directory, which is skipped by default
+          include-hidden-files: true
